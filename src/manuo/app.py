@@ -1,0 +1,265 @@
+"""Application: wire config → source/backend/session → hotkeys."""
+
+from __future__ import annotations
+
+from pynput import keyboard, mouse
+
+from manuo.asr.registry import create_backend
+from manuo.audio.base import create_source
+from manuo.audio.devices import print_defaults
+from manuo.config import Config
+from manuo.hotkey import (
+    X11HotkeyGrab,
+    is_x11_session,
+    resolve_mouse_button,
+)
+from manuo.log import log
+from manuo.output import (
+    ClipboardSink,
+    PasteSink,
+    ScriptSink,
+    StdoutSink,
+    TypeSink,
+)
+from manuo.session import BatchSession
+from manuo.session.streaming import StreamingSession
+from manuo.types import Mode, OutputKind
+
+_SHIFT = (
+    keyboard.Key.shift,
+    keyboard.Key.shift_l,
+    keyboard.Key.shift_r,
+)
+_CTRL = (
+    keyboard.Key.ctrl,
+    keyboard.Key.ctrl_l,
+    keyboard.Key.ctrl_r,
+)
+_ALT = (
+    keyboard.Key.alt,
+    keyboard.Key.alt_l,
+    keyboard.Key.alt_r,
+)
+
+
+class App:
+    def __init__(self, config: Config) -> None:
+        self.config = config
+        hk = config.hotkey
+        self.trigger_button = resolve_mouse_button(hk.button)
+        self.hotkey_grab = X11HotkeyGrab(
+            button_code=self.trigger_button.value,
+            shift=hk.shift,
+            ctrl=hk.ctrl,
+            alt=hk.alt,
+        )
+        self.shift_pressed = False
+        self.ctrl_pressed = False
+        self.alt_pressed = False
+        # Physical trigger button is down (may be before modifiers).
+        self._trigger_held = False
+        # Full hotkey chord is active and recording.
+        self._chord_active = False
+
+        self._print_hotkey_help()
+        print_defaults()
+
+        self.backend = create_backend(
+            config.model,
+            device=config.device,
+            language=config.language,
+            model_id=config.model_id,
+            provider=config.provider,
+        )
+        if config.cache_dir and hasattr(
+            self.backend,
+            "cache_dir",
+        ):
+            self.backend.cache_dir = config.cache_dir
+        self.backend.load()
+
+        self.source = create_source(
+            config.input,
+            sample_rate=config.sample_rate,
+        )
+        self.sink = ScriptSink(
+            self._make_sink(config.output),
+            config.script,
+        )
+        self.session = self._make_session()
+
+        if config.suppress_hotkey and not self._needs_modifier():
+            self.hotkey_grab.grab()
+
+    def _needs_modifier(self) -> bool:
+        hk = self.config.hotkey
+        return hk.shift or hk.ctrl or hk.alt
+
+    @staticmethod
+    def _make_sink(kind: OutputKind):
+        if kind is OutputKind.PASTE:
+            return PasteSink()
+        if kind is OutputKind.CLIPBOARD:
+            return ClipboardSink()
+        if kind is OutputKind.TYPE:
+            return TypeSink()
+        if kind is OutputKind.STDOUT:
+            return StdoutSink()
+        raise ValueError(f"Unknown output: {kind}")
+
+    def _make_session(self):
+        mode = self.config.mode
+        if mode is Mode.STREAMING:
+            if not self.backend.supports_streaming:
+                log(
+                    f"[Warn] {self.backend.name} is "
+                    "batch-only; using batch session."
+                )
+                mode = Mode.BATCH
+            else:
+                return StreamingSession(
+                    self.source,
+                    self.backend,
+                    self.sink,
+                    sample_rate=self.config.sample_rate,
+                )
+        return BatchSession(
+            self.source,
+            self.backend,
+            self.sink,
+            sample_rate=self.config.sample_rate,
+        )
+
+    def _print_hotkey_help(self) -> None:
+        log(
+            f"[Hotkey] Hold {self.config.hotkey.label()} "
+            "(either order), release either to transcribe."
+        )
+        if self.config.suppress_hotkey:
+            if is_x11_session():
+                log(
+                    "[Hotkey] X11 grab enabled: "
+                    "side button will not reach other apps."
+                )
+            else:
+                log(
+                    "[Hotkey] Wayland: cannot block side "
+                    "buttons in-app; remap with "
+                    "input-remapper/keyd if needed."
+                )
+
+    def _hotkey_ready(self) -> bool:
+        hk = self.config.hotkey
+        if hk.shift and not self.shift_pressed:
+            return False
+        if hk.ctrl and not self.ctrl_pressed:
+            return False
+        if hk.alt and not self.alt_pressed:
+            return False
+        return True
+
+    def _try_start_chord(self, reason: str) -> None:
+        if self._chord_active or not self._trigger_held:
+            return
+        if not self._hotkey_ready():
+            return
+        self._chord_active = True
+        self.session.start(reason)
+
+    def _stop_chord(self, reason: str) -> None:
+        if not self._chord_active:
+            return
+        self._chord_active = False
+        self.session.stop(reason)
+
+    def _update_hotkey_grab(self) -> None:
+        if not self.config.suppress_hotkey:
+            return
+        if not self.hotkey_grab.available():
+            return
+        if not self._needs_modifier():
+            return
+        if self._hotkey_ready():
+            self.hotkey_grab.grab()
+        else:
+            self.hotkey_grab.ungrab()
+
+    def on_key_press(self, key) -> None:
+        changed = False
+        if key in _SHIFT:
+            self.shift_pressed = True
+            changed = True
+        elif key in _CTRL:
+            self.ctrl_pressed = True
+            changed = True
+        elif key in _ALT:
+            self.alt_pressed = True
+            changed = True
+        if not changed:
+            return
+        self._update_hotkey_grab()
+        btn = self.config.hotkey.button
+        self._try_start_chord(f"modifier + {btn}")
+
+    def on_key_release(self, key) -> None:
+        changed = False
+        if key in _SHIFT:
+            self.shift_pressed = False
+            changed = True
+        elif key in _CTRL:
+            self.ctrl_pressed = False
+            changed = True
+        elif key in _ALT:
+            self.alt_pressed = False
+            changed = True
+        if not changed:
+            return
+        self._update_hotkey_grab()
+        if self._needs_modifier() and not self._hotkey_ready():
+            self._stop_chord("modifier released")
+
+    def on_mouse_click(
+        self,
+        x: int,
+        y: int,
+        button: mouse.Button,
+        pressed: bool,
+    ) -> None:
+        del x, y
+        if button != self.trigger_button:
+            return
+        btn = self.config.hotkey.button
+        if pressed:
+            self._trigger_held = True
+            self._try_start_chord(f"{btn} pressed")
+            return
+        self._trigger_held = False
+        self._stop_chord(f"{btn} released")
+
+    def run(self) -> None:
+        log(
+            f"[Ready] model={self.config.model} "
+            f"mode={self.config.mode.value} "
+            f"input={self.config.input.value} "
+            f"output={self.config.output.value} "
+            f"script={self.config.script.value} "
+            f"hotkey={self.config.hotkey.label()}"
+        )
+        log("Press Ctrl+C to quit.")
+        kb = keyboard.Listener(
+            on_press=self.on_key_press,
+            on_release=self.on_key_release,
+        )
+        ms = mouse.Listener(on_click=self.on_mouse_click)
+        kb.start()
+        ms.start()
+        try:
+            kb.join()
+        finally:
+            self.hotkey_grab.close()
+            ms.stop()
+            self.backend.unload()
+
+
+def run(config: Config) -> None:
+    App(config).run()

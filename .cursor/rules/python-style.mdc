@@ -1,0 +1,47 @@
+---
+description: Concise Python style — 80-char lines, one param per line
+globs: "**/*.{py,ipynb}"
+alwaysApply: false
+---
+
+# Python / Notebook Style
+
+- Prefer the shortest clear code; avoid unnecessary variables, wrappers, and comments.
+- Keep every line under **80 characters**; wrap when longer.
+- Put **each function parameter on its own line** (definitions and calls with multiple args).
+
+```python
+# ❌ BAD
+def train(model, data, epochs=10, lr=1e-3, device="cuda"):
+    ...
+
+result = fit(model, train_loader, val_loader, optimizer, epochs=10)
+
+# ✅ GOOD
+def train(
+    model,
+    data,
+    epochs=10,
+    lr=1e-3,
+    device="cuda",
+):
+    ...
+
+result = fit(
+    model,
+    train_loader,
+    val_loader,
+    optimizer,
+    epochs=10,
+)
+```
+
+```python
+# ❌ BAD — line too long
+loss = criterion(model(x.to(device)), y.to(device)).mean() + 0.01 * reg(model)
+
+# ✅ GOOD
+pred = model(x.to(device))
+loss = criterion(pred, y.to(device)).mean()
+loss = loss + 0.01 * reg(model)
+```
