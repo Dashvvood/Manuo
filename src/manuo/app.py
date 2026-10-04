@@ -65,22 +65,24 @@ class App:
         self._print_hotkey_help()
         print_defaults()
 
+        backend = create_backend(
+            config.model,
+            device=config.device,
+            language=config.language,
+            model_id=config.model_id,
+            provider=config.provider,
+        )
+        # Set on the inner backend: the wrapper does not forward writes.
+        if config.cache_dir and hasattr(
+            backend,
+            "cache_dir",
+        ):
+            backend.cache_dir = config.cache_dir
         self.backend = PostCheckBackend(
-            create_backend(
-                config.model,
-                device=config.device,
-                language=config.language,
-                model_id=config.model_id,
-                provider=config.provider,
-            ),
+            backend,
             config.postcheck,
             config.script,
         )
-        if config.cache_dir and hasattr(
-            self.backend,
-            "cache_dir",
-        ):
-            self.backend.cache_dir = config.cache_dir
         self.backend.load()
 
         self.source = create_source(
