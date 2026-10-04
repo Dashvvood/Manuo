@@ -3,7 +3,7 @@
 How a dictation feels from start-up to pasted text, what the user
 sees in each state, what can go wrong, and why it works this way.
 
-## Walkthrough (before this change)
+## Walkthrough (before the UX work)
 
 1. **Start-up.** Logs the hotkey help, then the audio devices, then
    loads the model (often 10–60 s with no progress shown), then prints
@@ -54,7 +54,7 @@ button held the whole time, and lost results cannot be recovered.
 
 ## Feedback per state
 
-| state        | popup (`--feedback auto/notify`) | cue (`--beep`) |
+| state        | popup (`--feedback auto/notify`) | cue (`--beep on`) |
 |--------------|----------------------------------|----------------|
 | recording    | "Manuo: recording" (stays up)    | high beep      |
 | transcribing | "Manuo: transcribing"            | mid beep       |
@@ -85,7 +85,7 @@ is logged and swallowed.
 - **History**: every pasted result is appended to
   `~/.local/share/manuo/history.jsonl` (`$XDG_DATA_HOME` honoured)
   as `{"ts": …, "text": …}`. `manuo history [-n N]` prints the last
-  N entries. `MANUO_HISTORY=0` turns it off.
+  N entries. `--history off` (or `MANUO_HISTORY=0`) turns it off.
 - **Repeat last** (`--repeat-hotkey SPEC`, off by default): re-sends
   the last result through the same output, for when a paste missed.
 - **Banner**: after the model loads, one aligned block lists model,

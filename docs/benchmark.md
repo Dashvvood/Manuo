@@ -3,8 +3,7 @@
 How to reproduce:
 
 ```bash
-uv sync --extra qwen-asr --extra whisper --extra sensevoice \
-  --extra faster-whisper
+uv sync --extra all                          # or the extras you need
 uv run python scripts/bench_data.py          # ~/.cache/manuo/bench
 uv run python -m manuo.bench --header --model sensevoice
 uv run python -m manuo.bench --model qwen --model-id Qwen/Qwen3-ASR-0.6B
@@ -116,5 +115,6 @@ Runtime notes for this machine (Python 3.13, RTX 5060 Ti, sm_120):
 - **CTranslate2** (faster-whisper) GPU wheels link against CUDA 12 and
   cuDNN 9, while this project's torch uses CUDA 13 libraries. This
   machine also has `/usr/local/cuda-12` (`libcublas.so.12`,
-  `libcudnn.so.9`) on the ldconfig path, so the GPU should work;
-  untested, fall back to `--device cpu` if it does not.
+  `libcudnn.so.9`) on the ldconfig path, and the faster-whisper row
+  above ran on the GPU that way. Without those libraries fall back
+  to `--device cpu` (int8).
