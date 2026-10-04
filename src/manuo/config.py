@@ -31,6 +31,7 @@ DEFAULT_OUTPUT = OutputKind.PASTE
 _BACKEND_MODEL_IDS = {
     "whisper": "large-v3",
     "qwen": "Qwen/Qwen3-ASR-1.7B",
+    "faster-whisper": "large-v3-turbo",
 }
 
 _SCRIPT_ALIASES = {

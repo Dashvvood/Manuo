@@ -14,6 +14,8 @@ Optional backends:
 
 ```bash
 uv sync --extra qwen-asr
+uv sync --extra sensevoice      # SenseVoice-Small, CPU (sherpa-onnx)
+uv sync --extra faster-whisper  # Whisper large-v3-turbo (CTranslate2)
 uv sync --extra all
 ```
 
@@ -23,6 +25,8 @@ uv sync --extra all
 manuo                          # Whisper large-v3, batch, mic
 manuo --model qwen             # Qwen3-ASR-1.7B
 manuo --model qwen --provider modelscope
+manuo --model sensevoice       # SenseVoice-Small int8, CPU only
+manuo --model faster-whisper   # large-v3-turbo via CTranslate2
 manuo --output paste           # 复制并 Ctrl+V（默认）
 manuo --output clipboard       # 只复制到剪贴板
 manuo --output type            # 插入到光标；短暂借用剪贴板后恢复（避免中文乱码）
@@ -63,6 +67,14 @@ uv run manuo --model fake --file a.wav          # -> "fake 1.50s"
 uv run manuo --model fake --model-id "你好" --file a.wav
 ```
 
+Benchmark a backend (load time, latency, RTF, zh CER, en WER); see
+[docs/benchmark.md](docs/benchmark.md):
+
+```bash
+uv run python scripts/bench_data.py   # 20 zh + 20 en clips, once
+uv run python -m manuo.bench --model sensevoice --header
+```
+
 `fake` is a deterministic backend for tests: its `--model-id` is the
 canned text, and `{seconds}` echoes the audio duration. It supports
 both batch and streaming.
@@ -74,7 +86,9 @@ src/manuo/
   cli.py / app.py / config.py
   transcribe.py  # headless --file input
   audio/     # mic, system loopback, file
-  asr/       # whisper, qwen, mimo, fake; registry.py
+  asr/       # whisper, faster-whisper, qwen, sensevoice, mimo,
+             # fake; registry.py
+  bench.py   # backend benchmark (python -m manuo.bench)
   session/   # batch, streaming
   output/    # paste / clipboard / type / stdout
 tests/       # pytest, fakes only
