@@ -14,18 +14,12 @@ authors = [
 dependencies = [
     "numpy>=1.26.4",
     "pynput",
-    "python-dotenv",
     "pyperclip",
     "sounddevice",
     "soundfile",
     "torch>=2.12.0",
     "torchaudio>=2.11.0",
     "zhconv",
-    "ipykernel>=7.3.0",
-    "elinor>=0.0.23",
-    "netron>=9.1.9",
-    "torchinfo>=1.8.0",
-    "torchview>=0.2.7",
 ]
 
 [project.optional-dependencies]
@@ -46,6 +40,11 @@ all = [
 [dependency-groups]
 dev = [
     "pytest>=8",
+    "ipykernel>=7.3.0",
+    "elinor>=0.0.23",
+    "netron>=9.1.9",
+    "torchinfo>=1.8.0",
+    "torchview>=0.2.7",
 ]
 
 [tool.pytest.ini_options]

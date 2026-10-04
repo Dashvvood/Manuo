@@ -1004,19 +1004,13 @@ name = "manuo"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "elinor" },
-    { name = "ipykernel" },
-    { name = "netron" },
     { name = "numpy" },
     { name = "pynput" },
     { name = "pyperclip" },
-    { name = "python-dotenv" },
     { name = "sounddevice" },
     { name = "soundfile" },
     { name = "torch" },
     { name = "torchaudio" },
-    { name = "torchinfo" },
-    { name = "torchview" },
     { name = "zhconv" },
 ]
 
@@ -1039,36 +1033,42 @@ whisper = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "elinor" },
+    { name = "ipykernel" },
+    { name = "netron" },
     { name = "pytest" },
+    { name = "torchinfo" },
+    { name = "torchview" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "elinor", specifier = ">=0.0.23" },
-    { name = "ipykernel", specifier = ">=7.3.0" },
     { name = "llvmlite", marker = "extra == 'qwen-asr'", specifier = ">=0.44" },
     { name = "manuo", extras = ["qwen-asr"], marker = "extra == 'all'" },
     { name = "modelscope", marker = "extra == 'qwen-asr'" },
-    { name = "netron", specifier = ">=9.1.9" },
     { name = "numba", marker = "extra == 'qwen-asr'", specifier = ">=0.61" },
     { name = "numpy", specifier = ">=1.26.4" },
     { name = "openai-whisper", marker = "extra == 'whisper'" },
     { name = "pynput" },
     { name = "pyperclip" },
-    { name = "python-dotenv" },
     { name = "qwen-asr", marker = "extra == 'qwen-asr'" },
     { name = "sounddevice" },
     { name = "soundfile" },
     { name = "torch", specifier = ">=2.12.0" },
     { name = "torchaudio", specifier = ">=2.11.0" },
-    { name = "torchinfo", specifier = ">=1.8.0" },
-    { name = "torchview", specifier = ">=0.2.7" },
     { name = "zhconv" },
 ]
 provides-extras = ["qwen-asr", "whisper", "mimo-asr", "all"]
 
 [package.metadata.requires-dev]
-dev = [{ name = "pytest", specifier = ">=8" }]
+dev = [
+    { name = "elinor", specifier = ">=0.0.23" },
+    { name = "ipykernel", specifier = ">=7.3.0" },
+    { name = "netron", specifier = ">=9.1.9" },
+    { name = "pytest", specifier = ">=8" },
+    { name = "torchinfo", specifier = ">=1.8.0" },
+    { name = "torchview", specifier = ">=0.2.7" },
+]
 
 [[package]]
 name = "markdown-it-py"
