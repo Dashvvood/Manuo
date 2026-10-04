@@ -19,8 +19,9 @@ from manuo.types import (
 from manuo.ux import FeedbackKind, Trigger
 
 DEFAULT_SAMPLE_RATE = 16000
-DEFAULT_MODEL = "whisper"
-DEFAULT_MODEL_ID = "large-v3"
+# Measured in docs/benchmark.md: best zh CER, robust language hint.
+DEFAULT_MODEL = "qwen"
+DEFAULT_MODEL_ID = "Qwen/Qwen3-ASR-1.7B"
 DEFAULT_MODE = Mode.BATCH
 DEFAULT_INPUT = InputKind.MIC
 DEFAULT_DEVICE = "cuda:0"

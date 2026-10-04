@@ -33,7 +33,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--model",
         choices=list_models(),
-        help="ASR backend (default: whisper)",
+        help="ASR backend (default: qwen)",
     )
     p.add_argument(
         "--mode",

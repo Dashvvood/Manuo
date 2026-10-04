@@ -23,8 +23,8 @@ class ListSink:
 
 def test_config_defaults():
     cfg = load_config()
-    assert cfg.model == "whisper"
-    assert cfg.model_id == "large-v3"
+    assert cfg.model == "qwen"
+    assert cfg.model_id == "Qwen/Qwen3-ASR-1.7B"
     assert cfg.output is OutputKind.PASTE
     assert cfg.script is ChineseScript.SIMPLIFIED
 

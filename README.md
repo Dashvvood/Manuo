@@ -6,14 +6,14 @@ transcribe and paste into the focused app.
 ## Install
 
 ```bash
-uv sync
-# or: pip install -e .
+uv sync --extra qwen-asr        # default model (Qwen3-ASR)
+# or: pip install -e ".[qwen-asr]"
 ```
 
-Optional backends:
+Other backends:
 
 ```bash
-uv sync --extra qwen-asr
+uv sync --extra whisper         # Whisper large-v3 (openai-whisper)
 uv sync --extra sensevoice      # SenseVoice-Small, CPU (sherpa-onnx)
 uv sync --extra faster-whisper  # Whisper large-v3-turbo (CTranslate2)
 uv sync --extra all
@@ -22,9 +22,10 @@ uv sync --extra all
 ## Usage
 
 ```bash
-manuo                          # Whisper large-v3, batch, mic
-manuo --model qwen             # Qwen3-ASR-1.7B (no forced aligner)
-manuo --model qwen --provider modelscope
+manuo                          # Qwen3-ASR-1.7B, batch, mic
+manuo --model-id Qwen/Qwen3-ASR-0.6B   # 2 GB VRAM instead of 5 GB
+manuo --provider modelscope
+manuo --model whisper          # Whisper large-v3
 manuo --model sensevoice       # SenseVoice-Small int8, CPU only
 manuo --model faster-whisper   # large-v3-turbo via CTranslate2
 manuo --output paste           # 复制并 Ctrl+V（默认）
@@ -57,9 +58,12 @@ CLI flags win over env (switches take `on|off`, so `--beep off` beats
 `MANUO_BEEP=1`), and `MANUO_MODEL_ID` is ignored when `--model` picks
 a different backend.
 
-`--model qwen` loads Qwen3-ASR without its forced aligner (timestamps
-are not needed for dictation, and it saves VRAM); the earlier default
-was to load it.
+`qwen` is the default since the benchmark in
+[docs/benchmark.md](docs/benchmark.md): lowest zh CER, fastest on the
+GPU, and it keeps English speech in English under the default
+`--language zh` (Whisper large-v3 translated it). Qwen3-ASR loads
+without its forced aligner (timestamps are not needed for dictation,
+and it saves VRAM); the earlier default was to load it.
 
 Streaming works with every model (batch-only ones are re-decoded
 with LocalAgreement-2); see [docs/streaming.md](docs/streaming.md).

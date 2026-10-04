@@ -43,12 +43,12 @@ def test_env_model_id_applies_to_env_model(monkeypatch):
 
 
 def test_env_model_id_ignored_for_other_cli_model(monkeypatch):
-    # Meant for the default model (whisper), not for --model qwen
-    monkeypatch.setenv("MANUO_MODEL_ID", "large-v3-turbo")
-    cfg = load_config(model="qwen")
-    assert cfg.model_id == "Qwen/Qwen3-ASR-1.7B"
+    # Meant for the default model (qwen), not for --model whisper
+    monkeypatch.setenv("MANUO_MODEL_ID", "Qwen/Qwen3-ASR-0.6B")
     cfg = load_config(model="whisper")
-    assert cfg.model_id == "large-v3-turbo"
+    assert cfg.model_id == "large-v3"
+    cfg = load_config(model="qwen")
+    assert cfg.model_id == "Qwen/Qwen3-ASR-0.6B"
 
 
 def test_cli_model_id_wins(monkeypatch):
