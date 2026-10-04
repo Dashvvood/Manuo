@@ -93,6 +93,39 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     p.add_argument(
+        "--trigger",
+        choices=["hold", "toggle"],
+        help=(
+            "hold=hold hotkey to record (default); "
+            "toggle=tap to start, tap again to stop"
+        ),
+    )
+    p.add_argument(
+        "--min-duration",
+        type=float,
+        metavar="SEC",
+        help="Discard recordings shorter than this (default: 0.3)",
+    )
+    p.add_argument(
+        "--feedback",
+        choices=["auto", "notify", "none"],
+        help=(
+            "State popups: auto=notify-send if a display "
+            "exists (default); none=logs only"
+        ),
+    )
+    p.add_argument(
+        "--beep",
+        action="store_true",
+        default=None,
+        help="Play short start/stop cues",
+    )
+    p.add_argument(
+        "--repeat-hotkey",
+        metavar="SPEC",
+        help="Hotkey that re-sends the last result, e.g. button9",
+    )
+    p.add_argument(
         "--file",
         nargs="+",
         metavar="PATH",
@@ -115,7 +148,32 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def history_main(argv: list[str]) -> None:
+    """`manuo history [-n N]`: print recent transcripts."""
+    from manuo.ux import history_path, read_history
+
+    p = argparse.ArgumentParser(
+        prog="manuo history",
+        description=f"Show transcripts from {history_path()}",
+    )
+    p.add_argument(
+        "-n",
+        "--limit",
+        type=int,
+        default=20,
+        help="How many recent entries (0 = all, default: 20)",
+    )
+    args = p.parse_args(argv)
+    for entry in read_history(args.limit):
+        ts = entry.get("ts", "").replace("T", " ")
+        print(f"{ts}  {entry.get('text', '')}")
+
+
 def main(argv: list[str] | None = None) -> None:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["history"]:
+        history_main(argv[1:])
+        return
     args = build_parser().parse_args(argv)
 
     if args.list_models:
@@ -138,6 +196,11 @@ def main(argv: list[str] | None = None) -> None:
         output=args.output,
         hotkey=args.hotkey,
         model_id=args.model_id,
+        trigger=args.trigger,
+        min_duration=args.min_duration,
+        feedback=args.feedback,
+        beep=args.beep,
+        repeat_hotkey=args.repeat_hotkey,
     )
     if args.files:
         from manuo.transcribe import transcribe_files

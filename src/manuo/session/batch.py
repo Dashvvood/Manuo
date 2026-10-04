@@ -18,6 +18,7 @@ class BatchSession:
         backend,
         sink,
         sample_rate: int = 16000,
+        on_state=None,
     ) -> None:
         self.source = source
         self.backend = backend
@@ -27,6 +28,8 @@ class BatchSession:
         self._busy = False
         self._recording = False
         self._started_at = 0.0
+        # on_state(state, detail): transcribing/done/empty/error
+        self._on_state = on_state or (lambda state, detail="": None)
 
     @property
     def busy(self) -> bool:
@@ -85,10 +88,24 @@ class BatchSession:
             daemon=True,
         ).start()
 
+    def cancel(self, reason: str = "") -> None:
+        """Stop recording and discard the audio."""
+        with self._lock:
+            if not self._recording:
+                return
+            self._recording = False
+            try:
+                self.source.stop()
+            except Exception as exc:
+                log(f"[Error] Failed to stop audio: {exc}")
+        suffix = f" ({reason})" if reason else ""
+        log(f"[State] recording=CANCELLED{suffix}")
+
     def _transcribe(self, audio: np.ndarray) -> None:
         with self._lock:
             self._busy = True
         log("[State] transcribing=ON")
+        self._on_state("transcribing")
         try:
             text = self.backend.transcribe(
                 audio,
@@ -98,11 +115,14 @@ class BatchSession:
             if text:
                 self.sink.write(text)
                 log(f"[Done] {text}")
+                self._on_state("done", text)
             else:
                 log("[Transcribing] Empty result.")
+                self._on_state("empty")
         except Exception as exc:
             log(f"[Error] Transcription failed: {exc}")
             traceback.print_exc()
+            self._on_state("error", str(exc))
         finally:
             with self._lock:
                 self._busy = False

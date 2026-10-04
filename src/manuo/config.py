@@ -14,6 +14,7 @@ from manuo.types import (
     ModelProvider,
     OutputKind,
 )
+from manuo.ux import FeedbackKind, Trigger
 
 DEFAULT_SAMPLE_RATE = 16000
 DEFAULT_MODEL = "whisper"
@@ -26,6 +27,9 @@ DEFAULT_LANGUAGE = "zh"
 DEFAULT_SCRIPT = ChineseScript.SIMPLIFIED
 DEFAULT_PROVIDER = ModelProvider.HUGGINGFACE
 DEFAULT_OUTPUT = OutputKind.PASTE
+DEFAULT_TRIGGER = Trigger.HOLD
+DEFAULT_MIN_DURATION = 0.3
+DEFAULT_FEEDBACK = FeedbackKind.AUTO
 
 # Per-backend defaults when --model-id is omitted
 _BACKEND_MODEL_IDS = {
@@ -80,6 +84,12 @@ class Config:
     suppress_hotkey: bool = True
     model_id: str | None = None
     cache_dir: Path | None = None
+    trigger: Trigger = DEFAULT_TRIGGER
+    min_duration: float = DEFAULT_MIN_DURATION
+    feedback: FeedbackKind = DEFAULT_FEEDBACK
+    beep: bool = False
+    history: bool = True
+    repeat_hotkey: HotkeySpec | None = None
 
 
 def _env_bool(name: str, default: bool) -> bool:
@@ -101,6 +111,11 @@ def load_config(
     output: str | None = None,
     hotkey: str | None = None,
     model_id: str | None = None,
+    trigger: str | None = None,
+    min_duration: float | None = None,
+    feedback: str | None = None,
+    beep: bool | None = None,
+    repeat_hotkey: str | None = None,
 ) -> Config:
     hotkey_raw = (
         hotkey
@@ -172,7 +187,53 @@ def load_config(
     # Fill backend-specific default model id if unset
     if not cfg.model_id:
         cfg.model_id = _BACKEND_MODEL_IDS.get(cfg.model)
+    _apply_ux(
+        cfg,
+        trigger=trigger,
+        min_duration=min_duration,
+        feedback=feedback,
+        beep=beep,
+        repeat_hotkey=repeat_hotkey,
+    )
     return cfg
+
+
+def _apply_ux(
+    cfg: Config,
+    *,
+    trigger: str | None,
+    min_duration: float | None,
+    feedback: str | None,
+    beep: bool | None,
+    repeat_hotkey: str | None,
+) -> None:
+    """Interaction settings: CLI > env > defaults."""
+    trigger_raw = trigger or os.getenv("MANUO_TRIGGER")
+    if trigger_raw:
+        cfg.trigger = Trigger(trigger_raw.lower())
+    if min_duration is None:
+        raw = os.getenv("MANUO_MIN_DURATION")
+        min_duration = float(raw) if raw else None
+    if min_duration is not None:
+        cfg.min_duration = min_duration
+    feedback_raw = feedback or os.getenv("MANUO_FEEDBACK")
+    if feedback_raw:
+        cfg.feedback = FeedbackKind(feedback_raw.lower())
+    cfg.beep = (
+        beep
+        if beep is not None
+        else _env_bool(
+            "MANUO_BEEP",
+            False,
+        )
+    )
+    cfg.history = _env_bool(
+        "MANUO_HISTORY",
+        True,
+    )
+    repeat_raw = repeat_hotkey or os.getenv("MANUO_REPEAT_HOTKEY")
+    if repeat_raw:
+        cfg.repeat_hotkey = parse_hotkey(repeat_raw)
 
 
 def _default_cache_dir() -> Path:
