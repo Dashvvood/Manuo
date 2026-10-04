@@ -6,6 +6,7 @@ import threading
 
 from pynput import keyboard, mouse
 
+from manuo.asr import warm_up
 from manuo.asr.registry import create_backend
 from manuo.audio.base import create_source
 from manuo.audio.devices import print_defaults
@@ -96,6 +97,11 @@ class App:
             vad_dbfs=config.vad_dbfs,
         )
         self.backend.load()
+        # The inner backend: the wrapper's silence gate would skip it.
+        warm_up(
+            backend,
+            config.sample_rate,
+        )
 
         self.source = create_source(
             config.input,

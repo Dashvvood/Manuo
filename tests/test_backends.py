@@ -142,3 +142,23 @@ def test_whisper_scores_tolerate_missing_keys():
     assert scores["avg_logprob"] == -1.0
     assert scores["no_speech_prob"] == 0.0
     assert scores["compression_ratio"] == 0.0
+
+
+def test_warm_up_decodes_one_second_and_survives_errors(capsys):
+    from manuo.asr import warm_up
+
+    class Counting:
+        calls: list[float] = []
+
+        def transcribe(self, audio, sample_rate):
+            self.calls.append(len(audio) / sample_rate)
+            return "x"
+
+    class Broken:
+        def transcribe(self, audio, sample_rate):
+            raise RuntimeError("no GPU")
+
+    warm_up(Counting(), 16000)
+    assert Counting.calls == [1.0]
+    warm_up(Broken(), 16000)
+    assert "Warm-up failed: no GPU" in capsys.readouterr().out
