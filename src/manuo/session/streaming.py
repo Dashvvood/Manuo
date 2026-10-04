@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 import traceback
+import unicodedata
 from typing import Callable, Iterable, Iterator
 
 import numpy as np
@@ -188,6 +189,20 @@ def redecode_stream(
     yield event(done, True)
 
 
+def fit_columns(
+    text: str,
+    width: int,
+) -> str:
+    """Keep the tail of ``text`` that fits in ``width`` columns."""
+    used = 0
+    for i in range(len(text) - 1, -1, -1):
+        wide = unicodedata.east_asian_width(text[i]) in "WF"
+        used += 2 if wide else 1
+        if used > width:
+            return text[i + 1 :]
+    return text
+
+
 class StatusLine:
     """Live one-line preview on stderr (only when it is a TTY)."""
 
@@ -208,7 +223,10 @@ class StatusLine:
             self.clear()
             return
         width = shutil.get_terminal_size().columns - 3
-        text = event.text.replace("\n", " ")[-width:]
+        text = fit_columns(
+            event.text.replace("\n", " "),
+            width,
+        )
         self.stream.write(f"\r\x1b[K… {text}")
         self.stream.flush()
 

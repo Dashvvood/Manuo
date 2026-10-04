@@ -11,6 +11,7 @@ from manuo.session.streaming import (
     EnergyVAD,
     LocalAgreement,
     StreamingSession,
+    fit_columns,
     join_text,
     redecode_stream,
 )
@@ -195,3 +196,14 @@ def test_file_source_realtime_paces_chunks(wav_path):
     began = time.monotonic()
     assert len(list(source.chunks())) == 3
     assert time.monotonic() - began >= 1.4
+
+
+def test_fit_columns_counts_cjk_as_two():
+    assert fit_columns(
+        "abc你好",
+        5,
+    ) == "c你好"
+    assert fit_columns(
+        "abc",
+        5,
+    ) == "abc"
