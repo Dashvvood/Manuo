@@ -35,6 +35,9 @@ whisper = [
 mimo-asr = []
 sensevoice = [
     "sherpa-onnx>=1.12",
+    # The wheel needs it (libonnxruntime.so) but the sdist metadata
+    # uv resolves from does not list it.
+    "sherpa-onnx-core>=1.12",
     "huggingface-hub",
 ]
 faster-whisper = [

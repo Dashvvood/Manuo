@@ -97,3 +97,17 @@ def test_all_extra_installs_every_backend():
     needed = {extra for _, _, extra in registry.BACKENDS.values()}
     assert needed - {""} <= bundled
     assert registry.BACKENDS[DEFAULT_MODEL][2] in bundled
+
+
+def test_sensevoice_extra_ships_the_onnx_runtime():
+    import tomllib
+    from pathlib import Path
+
+    pyproject = Path(__file__).parents[1] / "pyproject.toml"
+    extras = tomllib.loads(pyproject.read_text())["project"][
+        "optional-dependencies"
+    ]
+    names = {spec.split(">")[0] for spec in extras["sensevoice"]}
+    # The sherpa-onnx wheel loads libonnxruntime.so from this package,
+    # but uv does not see the dependency, so it must be listed.
+    assert "sherpa-onnx-core" in names
