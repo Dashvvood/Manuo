@@ -44,8 +44,10 @@ button held the whole time, and lost results cannot be recovered.
   because the keyboard and mouse listeners run on separate threads.
 - The controller shows `transcribing` the moment the hotkey is
   released (before `stop()`, so a fast backend cannot overtake it).
-  `BatchSession` then reports `done`, `empty` or `error` through an
-  optional `on_state` callback, and gained `cancel()`.
+  `BatchSession` and `StreamingSession` then report `done`, `empty`
+  or `error` through an optional `on_state` callback, and both have
+  `cancel()`. `StreamingSession.stop()` returns at once; the worker
+  finishes in the background (`wait()` joins it in tests).
 - A refused start (still transcribing, mic failed) is detected by
   checking `session.recording` after `start()`, so the controller
   never believes it is recording when it is not.
@@ -102,7 +104,7 @@ is logged and swallowed.
 | no display / no notify-send    | `auto` falls back to logs only     |
 | notify-send hangs or fails     | 5 s timeout on the worker, logged  |
 | history file not writable      | logged, dictation still pasted     |
-| streaming mode + Esc           | logged "not supported", keeps going|
+| streaming mode + Esc           | recording stops, final text dropped|
 
 ## Decisions
 
@@ -117,16 +119,13 @@ is logged and swallowed.
 - **Repeat hotkey off by default.** Mouse buttons are scarce and the
   repeat button is not X11-grabbed, so it would also reach the
   focused app; the user should pick a free one deliberately.
-- **Streaming sessions are left untouched** (another branch owns
-  them): Esc logs that cancel is unsupported there, and a too-short
-  streaming tap still stops normally.
+- **Streaming sessions follow the same contract**: Esc and a
+  too-short tap call `cancel()`, which stops the mic and discards the
+  final text; text already typed incrementally is left in place.
 
 ## Follow-ups
 
-- `StreamingSession.stop()` joins its worker for up to 30 s on the
-  hotkey listener thread; it should finish asynchronously and emit
-  the same `on_state` events as `BatchSession`.
-- Give `StreamingSession` a `cancel()` and partial-text feedback.
+- Partial-text feedback in the popup for streaming mode.
 - Optional Tk overlay that is explicitly non-focusable
   (override-redirect), once it can be tested on a real desktop.
 - Grab the repeat button on X11 like the main trigger.

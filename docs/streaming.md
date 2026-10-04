@@ -40,6 +40,13 @@ only the last fragment. So it falls back to `final` (with a warning)
 unless the hotkey has no modifier (e.g. `--hotkey button8`) and the
 output is `paste`, `type` or `stdout`.
 
+## Pause detection
+
+Batch-only backends are re-decoded; an energy VAD decides when a
+pause closes a segment. Chunks below `--vad-dbfs` / `MANUO_VAD_DBFS`
+(default -45 dBFS) count as silence; raise it in a noisy room, lower
+it for a quiet microphone.
+
 ## UI hook
 
 `StreamingSession.listeners` is a list of callbacks that receive every
