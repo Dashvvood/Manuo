@@ -132,3 +132,13 @@ def test_bench_main_without_data(tmp_path):
                 str(tmp_path / "missing"),
             ]
         )
+
+
+def test_whisper_scores_tolerate_missing_keys():
+    from manuo.asr.whisper import _scores
+
+    assert _scores([]) is None
+    scores = _scores([{"text": "hi"}, {"avg_logprob": -2.0}])
+    assert scores["avg_logprob"] == -1.0
+    assert scores["no_speech_prob"] == 0.0
+    assert scores["compression_ratio"] == 0.0

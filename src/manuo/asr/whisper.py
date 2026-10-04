@@ -97,13 +97,15 @@ def _scores(segments: list[dict]) -> dict | None:
     if not segments:
         return None
     logprob = np.average(
-        [s["avg_logprob"] for s in segments],
-        weights=[max(len(s["tokens"]), 1) for s in segments],
+        [s.get("avg_logprob", 0.0) for s in segments],
+        weights=[max(len(s.get("tokens", ())), 1) for s in segments],
     )
     return {
         "avg_logprob": float(logprob),
-        "no_speech_prob": max(s["no_speech_prob"] for s in segments),
+        "no_speech_prob": max(
+            s.get("no_speech_prob", 0.0) for s in segments
+        ),
         "compression_ratio": max(
-            s["compression_ratio"] for s in segments
+            s.get("compression_ratio", 0.0) for s in segments
         ),
     }
