@@ -76,5 +76,7 @@ Runtime notes for this machine (Python 3.13, RTX 5060 Ti, sm_120):
   Paraformer (incl. streaming), Whisper, FireRedASR and Dolphin on CPU
   with no torch dependency, so it is the cheapest way to add models.
 - **CTranslate2** (faster-whisper) GPU wheels link against CUDA 12 and
-  cuDNN 9, while this project's torch uses CUDA 13 libraries; see the
-  results for what happened on the GPU here.
+  cuDNN 9, while this project's torch uses CUDA 13 libraries. This
+  machine also has `/usr/local/cuda-12` (`libcublas.so.12`,
+  `libcudnn.so.9`) on the ldconfig path, so the GPU should work;
+  untested, fall back to `--device cpu` if it does not.
