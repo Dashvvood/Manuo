@@ -256,7 +256,7 @@ def llm_cfg(
 def test_llm_fixes_text(fake_llm):
     llm = fake_llm("我在用Claude Code写代码")
     fixed = llm_correct(
-        "我在用克劳德Code写代码",
+        "我在用cloud code写代码",
         llm_cfg(llm.url),
         ["Claude Code"],
     )
@@ -264,7 +264,7 @@ def test_llm_fixes_text(fake_llm):
     sent = llm.requests[0]
     assert sent["model"] == "qwen3.5"
     assert "Claude Code" in sent["messages"][0]["content"]
-    assert sent["messages"][1]["content"] == "我在用克劳德Code写代码"
+    assert sent["messages"][1]["content"] == "我在用cloud code写代码"
 
 
 def test_llm_strips_think_block(fake_llm):
