@@ -201,6 +201,8 @@ class NotifySender:
             "notify-send",
             "--print-id",
             "--app-name=manuo",
+            # Keep popups out of the notification history.
+            "--hint=int:transient:1",
             "--expire-time",
             "60000" if state is State.RECORDING else "2000",
         ]
