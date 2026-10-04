@@ -155,9 +155,11 @@ def main(argv: list[str] | None = None) -> None:
     args = p.parse_args(argv)
     sets = {
         d.name: load_set(d)[: args.limit]
-        for d in sorted(args.data.iterdir())
+        for d in sorted(args.data.glob("*"))
         if (d / "refs.tsv").is_file()
     }
+    if not any(sets.values()):
+        p.error(f"no clips in {args.data}; run scripts/bench_data.py")
     backend = create_backend(
         args.model,
         device=args.device,

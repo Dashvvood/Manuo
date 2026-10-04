@@ -120,3 +120,15 @@ def test_bench_main_prints_row(
     assert out[0].startswith("| model |")
     assert out[-1].startswith("| fake | fake {seconds:.2f}s | cpu |")
     assert out[-1].endswith("| 0.0% | 100.0% |")
+
+
+def test_bench_main_without_data(tmp_path):
+    with pytest.raises(SystemExit):
+        main(
+            [
+                "--model",
+                "fake",
+                "--data",
+                str(tmp_path / "missing"),
+            ]
+        )
