@@ -23,6 +23,11 @@ BACKENDS: dict[str, tuple[str, str, str]] = {
         "MimoBackend",
         "mimo-asr",
     ),
+    "fake": (
+        "manuo.asr.fake",
+        "FakeBackend",
+        "",
+    ),
 }
 
 

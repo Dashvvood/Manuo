@@ -93,6 +93,16 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     p.add_argument(
+        "--file",
+        nargs="+",
+        metavar="PATH",
+        dest="files",
+        help=(
+            "Transcribe audio file(s) headlessly "
+            "and print text to stdout"
+        ),
+    )
+    p.add_argument(
         "--list-devices",
         action="store_true",
         help="List audio devices and exit",
@@ -129,6 +139,15 @@ def main(argv: list[str] | None = None) -> None:
         hotkey=args.hotkey,
         model_id=args.model_id,
     )
+    if args.files:
+        from manuo.transcribe import transcribe_files
+
+        transcribe_files(
+            config,
+            args.files,
+        )
+        return
+
     from manuo.app import run
 
     try:

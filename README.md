@@ -45,13 +45,37 @@ Env overrides: `MANUO_HOTKEY`, `MANUO_OUTPUT`, `MANUO_SCRIPT`,
 `MANUO_PROVIDER`, `MANUO_MODEL`, `MANUO_MODEL_ID`, `MANUO_MODE`,
 `MANUO_INPUT`, `MANUO_DEVICE`.
 
+## Development
+
+```bash
+uv sync                        # includes the dev group (pytest)
+uv run pytest -q               # no GPU, mic or display needed
+```
+
+Headless file input (no hotkey, no mic): decodes wav/flac/ogg,
+downmixes to mono, resamples to 16 kHz, runs the backend and the
+script conversion, and prints one line per file to stdout (logs go
+to stderr):
+
+```bash
+uv run manuo --model qwen --file a.wav b.flac
+uv run manuo --model fake --file a.wav          # -> "fake 1.50s"
+uv run manuo --model fake --model-id "你好" --file a.wav
+```
+
+`fake` is a deterministic backend for tests: its `--model-id` is the
+canned text, and `{seconds}` echoes the audio duration. It supports
+both batch and streaming.
+
 ## Layout
 
 ```text
 src/manuo/
   cli.py / app.py / config.py
-  audio/     # mic, system loopback
-  asr/       # whisper, qwen, mimo
+  transcribe.py  # headless --file input
+  audio/     # mic, system loopback, file
+  asr/       # whisper, qwen, mimo, fake; registry.py
   session/   # batch, streaming
   output/    # paste / clipboard / type / stdout
+tests/       # pytest, fakes only
 ```
