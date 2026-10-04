@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from manuo.audio import devices, mic
@@ -129,3 +130,18 @@ def test_list_devices_marks_defaults(
         "  [0] Mic (in=1, out=0) [default-in]",
         "  [1] Speakers (in=0, out=2) [default-out]",
     ]
+
+
+def test_mic_chunks_flush_frames_buffered_before_stop(fake_stream):
+    def frame(n: int) -> np.ndarray:
+        return np.ones((n, 1), dtype=np.float32)
+
+    source = mic.MicSource()
+    source.start()
+    source._callback(frame(100), 100, None, None)
+    chunks = source.chunks()
+    assert len(next(chunks).pcm) == 100
+    # Frames that arrive while the consumer is busy, then stop().
+    source._callback(frame(50), 50, None, None)
+    source.stop()
+    assert [len(c.pcm) for c in chunks] == [50]

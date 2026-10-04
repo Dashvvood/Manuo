@@ -75,10 +75,10 @@ class MicSource:
         """Yield buffered frames then clear (for streaming)."""
         while True:
             with self._lock:
-                if not self._recording and not self._frames:
-                    break
-                frames = list(self._frames)
-                self._frames.clear()
+                # Snapshot the flag with the frames: once stop() has
+                # released the lock no callback can add more.
+                recording = self._recording
+                frames, self._frames = self._frames, []
             for frame in frames:
                 yield AudioChunk(
                     pcm=frame.reshape(-1).astype(np.float32),
@@ -87,7 +87,7 @@ class MicSource:
                     timestamp_ms=int(time.time() * 1000)
                     - self._started_at_ms,
                 )
-            if not self._recording:
+            if not recording:
                 break
             time.sleep(0.05)
 
