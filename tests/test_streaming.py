@@ -5,8 +5,10 @@ from __future__ import annotations
 import time
 
 import numpy as np
+import pytest
 
 from manuo.audio.file import FileSource
+from manuo.config import load_config
 from manuo.session.streaming import (
     EnergyVAD,
     LocalAgreement,
@@ -207,3 +209,28 @@ def test_fit_columns_counts_cjk_as_two():
         "abc",
         5,
     ) == "abc"
+
+
+@pytest.mark.parametrize(
+    ("hotkey", "output", "expected"),
+    [
+        ("shift+button8", "paste", "final"),
+        ("button8", "clipboard", "final"),
+        ("button8", "type", "incremental"),
+    ],
+)
+def test_incremental_needs_free_hotkey_and_inserting_sink(
+    hotkey,
+    output,
+    expected,
+):
+    app_module = pytest.importorskip("manuo.app")
+    app = object.__new__(app_module.App)
+    app.config = load_config(
+        mode="streaming",
+        output=output,
+        hotkey=hotkey,
+        stream_output="incremental",
+    )
+    app.source = app.backend = app.sink = None
+    assert app._make_session().output == expected

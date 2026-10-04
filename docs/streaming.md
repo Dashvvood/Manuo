@@ -33,8 +33,12 @@ preview of the current hypothesis is shown on a terminal status line
 | `final` (default) | live preview, final text pasted once on release |
 | `incremental` | committed text is typed while you speak; the rest on release |
 
-`incremental` writes to the configured `--output` sink several times,
-so it pairs best with `--output type` or `--output paste`.
+`incremental` writes to the configured `--output` sink several times
+while the hotkey is held. Each write releases Shift/Ctrl/Alt before
+Ctrl+V, which would end a modifier chord, and a clipboard would keep
+only the last fragment. So it falls back to `final` (with a warning)
+unless the hotkey has no modifier (e.g. `--hotkey button8`) and the
+output is `paste`, `type` or `stdout`.
 
 ## UI hook
 

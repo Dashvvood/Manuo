@@ -109,13 +109,25 @@ class App:
 
     def _make_session(self):
         if self.config.mode is Mode.STREAMING:
+            output = self.config.stream_output
+            # Mid-hold writes release modifiers (stopping a modifier
+            # hotkey); a clipboard keeps only the last fragment.
+            if output == "incremental" and (
+                self._needs_modifier()
+                or self.config.output is OutputKind.CLIPBOARD
+            ):
+                log(
+                    "[Warn] incremental output needs a modifier-free "
+                    "hotkey and paste/type output; using final."
+                )
+                output = "final"
             # Batch-only backends stream via re-decoding.
             return StreamingSession(
                 self.source,
                 self.backend,
                 self.sink,
                 sample_rate=self.config.sample_rate,
-                output=self.config.stream_output,
+                output=output,
             )
         return BatchSession(
             self.source,
