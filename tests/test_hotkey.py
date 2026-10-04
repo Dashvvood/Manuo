@@ -6,7 +6,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from manuo.hotkey import HotkeySpec, X11HotkeyGrab, parse_hotkey
+from manuo.hotkey import (
+    HotkeySpec,
+    X11HotkeyGrab,
+    check_grab,
+    parse_hotkey,
+)
 
 
 def test_parse_modifiers_and_button():
@@ -25,7 +30,12 @@ def test_parse_plain_button():
 
 @pytest.mark.parametrize(
     ("alias", "button"),
-    [("back", "button8"), ("forward", "button9")],
+    [
+        ("back", "button8"),
+        ("forward", "button9"),
+        ("x1", "button8"),
+        ("x2", "button9"),
+    ],
 )
 def test_side_button_aliases_map_to_x11_names(
     alias,
@@ -37,11 +47,20 @@ def test_side_button_aliases_map_to_x11_names(
 
 @pytest.mark.parametrize(
     "spec",
-    ["", "shift", "button8+button9", "super+button8", "x1", "foo"],
+    ["", "shift", "button8+button9", "super+button8", "x3", "foo"],
 )
 def test_parse_rejects_invalid(spec):
     with pytest.raises(ValueError):
         parse_hotkey(spec)
+
+
+@pytest.mark.parametrize("button", ["left", "right", "middle"])
+def test_check_grab_refuses_primary_buttons(button):
+    spec = parse_hotkey(f"shift+{button}")
+    with pytest.raises(ValueError, match="swallowed"):
+        check_grab(spec, True)
+    check_grab(spec, False)
+    check_grab(parse_hotkey("shift+button8"), True)
 
 
 class FakeRoot:

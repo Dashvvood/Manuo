@@ -12,6 +12,7 @@ from manuo.audio.devices import print_defaults
 from manuo.config import Config
 from manuo.hotkey import (
     X11HotkeyGrab,
+    check_grab,
     is_x11_session,
     resolve_mouse_button,
 )
@@ -56,6 +57,7 @@ class App:
     def __init__(self, config: Config) -> None:
         self.config = config
         hk = config.hotkey
+        check_grab(hk, config.suppress_hotkey)
         self.trigger_button = resolve_mouse_button(hk.button)
         self.hotkey_grab = X11HotkeyGrab(
             button_code=self.trigger_button.value,

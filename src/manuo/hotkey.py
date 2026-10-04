@@ -13,7 +13,9 @@ if TYPE_CHECKING:
 
 # pynput on X11 numbers the side buttons; x1/x2 exist only on win32.
 MOUSE_BUTTON_ALIASES = {
+    "x1": "button8",
     "back": "button8",
+    "x2": "button9",
     "forward": "button9",
     "button8": "button8",
     "button9": "button9",
@@ -25,6 +27,8 @@ MOUSE_BUTTON_ALIASES = {
 KNOWN_BUTTONS = frozenset(MOUSE_BUTTON_ALIASES) | frozenset(
     MOUSE_BUTTON_ALIASES.values()
 )
+# Grabbing these would swallow every ordinary click.
+PRIMARY_BUTTONS = frozenset({"left", "right", "middle"})
 
 
 @dataclass(frozen=True)
@@ -95,6 +99,19 @@ def parse_hotkey(spec: str) -> HotkeySpec:
         ctrl=ctrl,
         alt=alt,
     )
+
+
+def check_grab(
+    spec: HotkeySpec,
+    suppress: bool,
+) -> None:
+    """Refuse to grab a primary button (no click would reach apps)."""
+    if suppress and spec.button in PRIMARY_BUTTONS:
+        raise ValueError(
+            f"Refusing to grab mouse {spec.button}: every click "
+            "would be swallowed. Use a side button (button8/"
+            "button9) or set MANUO_SUPPRESS_HOTKEY=0."
+        )
 
 
 def is_x11_session() -> bool:
