@@ -93,8 +93,7 @@ class TypeSink:
         except Exception as exc:
             log(f"[Type] Failed ({exc}).")
             return
-        # "" also means an image/file clipboard: restoring it would wipe it.
-        if not previous:
+        if previous is None:
             return
         try:
             # Give the focused app time to read the clipboard.

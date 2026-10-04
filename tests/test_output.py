@@ -171,19 +171,19 @@ def test_type_sink_restores_previous_clipboard(
     assert sink._kb.events[-4:] == CTRL_V
 
 
-def test_type_sink_keeps_non_text_clipboard(
+def test_type_sink_does_not_leave_text_on_empty_clipboard(
     monkeypatch,
     output,
 ):
-    # pyperclip.paste() returns "" for an image/file clipboard;
-    # copying "" back would wipe it.
+    # copy(text) already replaced any image clipboard, so skipping
+    # the restore would only leave the dictated text behind.
     clip = use_clipboard(
         monkeypatch,
         output,
         "",
     )
     output.TypeSink().write("hi")
-    assert clip.copies == ["hi"]
+    assert clip.copies == ["hi", ""]
 
 
 def test_stdout_sink_prints_text(
