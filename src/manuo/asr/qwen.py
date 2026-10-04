@@ -39,7 +39,7 @@ class QwenBackend:
         language: str = "zh",
         model_id: str | None = None,
         provider: ModelProvider | str = ModelProvider.HUGGINGFACE,
-        use_aligner: bool = True,
+        use_aligner: bool = False,
         max_new_tokens: int = 256,
         max_inference_batch_size: int = 32,
     ) -> None:
