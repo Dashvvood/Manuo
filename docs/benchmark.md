@@ -36,23 +36,61 @@ The machine was shared with other jobs, so timings are pessimistic.
 
 ## Results
 
-Not measured yet. The first real run (Qwen3-ASR-0.6B under the model
-lock, weights already on disk) printed nothing in 7 minutes and was
-killed by its timeout, probably stuck on heavy imports while ~30 jobs
-shared the machine; the same hang was seen for `manuo --file`. Only the
-harness itself is verified, by unit tests with the fake backend.
-
-Fill this table by running the commands above, one model per call:
+Measured 2026-10-04 on an RTX 5060 Ti 16 GB (sm_120), Python 3.13,
+weights on a local NVMe, one model at a time under a lock shared with
+another GPU job. `uv run python -m manuo.bench --model ...`, language
+auto-detected:
 
 | model | model id | device | load s | first s | RTF | zh CER | en WER |
 |---|---|---|---|---|---|---|---|
+| qwen | Qwen/Qwen3-ASR-1.7B | cuda:0 | 13.7 | 1.12 | 0.048 | 2.0% | 3.6% |
+| qwen | Qwen/Qwen3-ASR-0.6B | cuda:0 | 13.4 | 3.60 | 0.043 | 2.4% | 4.0% |
+| sensevoice | sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17 (int8) | cpu | 2.0 | 0.11 | 0.019 | 4.5% | 7.8% |
+| whisper | large-v3-turbo | cuda:0 | 6.4 | 0.86 | 0.036 | 5.7% | 4.5% |
+| faster-whisper | large-v3-turbo (float16) | cuda:0 | 2.7 | 7.21 | 0.052 | 5.7% | 4.5% |
+| whisper | large-v3 | cuda:0 | 11.6 | 1.02 | 0.087 | 6.9% | 4.0% |
+
+Peak CUDA memory of the process (`torch.cuda.max_memory_allocated`
+after load + 3 decodes): Qwen3-ASR-0.6B 1.7 GB, Qwen3-ASR-1.7B
+4.4 GB, whisper large-v3-turbo 4.6 GB, whisper large-v3 8.8 GB.
+faster-whisper is not torch-tracked; nvidia-smi showed about 2.3 GB.
+SenseVoice uses no VRAM.
+
+Notes from the same run:
+
+- **first s** is the CUDA warm-up; the app now pays it once at
+  startup (`manuo.asr.warm_up`) instead of on the first hotkey press.
+  faster-whisper's 7.2 s is cuDNN/CTranslate2 initialisation and was
+  not seen on later decodes (~50 ms per clip).
+- `manuo --file` with the default `--language zh` on the English clip:
+  qwen and whisper large-v3-turbo transcribe it in English; **whisper
+  large-v3 translated it into Chinese** (`Mr.Quilter是中学生的教主...`).
+  The bench above does not show this because it runs without a
+  language hint.
+- Whisper (both engines) emits no punctuation on these zh clips and
+  faster-whisper also none on en; qwen and SenseVoice punctuate.
+- The AISHELL rows served by the datasets-server are cut short in a
+  few cases (clip 003 ends before `市场风险`, which every backend
+  "misses"), so the absolute zh CER is a little pessimistic for all.
+- faster-whisper's CUDA 12 wheel works next to this project's CUDA 13
+  torch on this machine (the ldconfig path has `/usr/local/cuda-12`).
 
 ## Recommendation
 
-No numbers yet, so the default stays `whisper` (large-v3). Expected
-outcome, to be confirmed by the table: `qwen` for best zh accuracy on
-the GPU, `sensevoice` when the GPU is busy or absent (CPU only, about
-230 MB of weights), `faster-whisper` for English-heavy speech.
+**Default: `qwen` (Qwen3-ASR-1.7B)**, changed from `whisper`
+(large-v3). It has the lowest zh CER (2.0% vs 6.9%), the best en WER,
+half the RTF of large-v3, and it tolerates the default `--language zh`
+on English speech where large-v3 translated it. Cost: 4.4 GB of VRAM
+and a 14 s load (whisper large-v3 peaked at 8.8 GB).
+
+- GPU busy or VRAM tight: `--model-id Qwen/Qwen3-ASR-0.6B` (1.7 GB,
+  +0.4 pt zh CER, +0.4 pt en WER; same speed).
+- No GPU, or the GPU is fully taken: `--model sensevoice` (CPU, RTF
+  0.02, 2 s load; 4.5% / 7.8%, weakest on English).
+- Whisper only pays off for English-only dictation and even there
+  qwen matches it; prefer `--model whisper --model-id large-v3-turbo`
+  (same accuracy as large-v3 here, 2.4x faster) or `faster-whisper`
+  if openai-whisper is not installed.
 
 ## Candidate survey (late 2026)
 

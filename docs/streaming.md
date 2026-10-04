@@ -8,7 +8,7 @@ preview of the current hypothesis is shown on a terminal status line
 
 - **Native streaming backends** (`supports_streaming = True`, e.g.
   `fake`) are used directly through `backend.stream(chunks)`.
-- **Batch-only backends** (whisper, qwen, mimo) are wrapped by
+- **Batch-only backends** (whisper, faster-whisper, qwen, sensevoice, mimo) are wrapped by
   `redecode_stream` in `session/streaming.py`:
   1. Audio arrives in ~100 ms chunks. An energy VAD (voice activity
      detection; RMS above -45 dBFS) drops leading silence, keeping a
@@ -63,9 +63,31 @@ To measure with a real backend, replay a file at real-time speed
 (a simulated mic) and "release" when the audio ends:
 
 ```bash
-uv run python scripts/stream_bench.py --model whisper speech.wav
+uv run python scripts/stream_bench.py --model qwen speech.wav
 ```
 
-Not measured with a real backend yet (no whisper/qwen extra in the
-build worktree and no time under the shared model lock); run the
-command above to fill this in.
+Measured 2026-10-04 (RTX 5060 Ti, 19.2 s of Mandarin: four AISHELL
+clips with 0.4 s gaps, `--stream-output final`, backend warmed up as
+the app does, postcheck on):
+
+| backend | first partial | final after release | partials |
+|---|---|---|---|
+| qwen Qwen3-ASR-0.6B | 1062 ms | 188 ms | 34 |
+| qwen Qwen3-ASR-1.7B | 1086 ms | 200 ms | 34 |
+| sensevoice (cpu) | 1050 ms | 173 ms | 34 |
+| faster-whisper large-v3-turbo | 1173 ms | 251 ms | 34 |
+| whisper large-v3-turbo (not warmed) | 1592 ms | 204 ms | 34 |
+
+The first partial is bounded below by the pipeline, not the model:
+~300 ms pre-roll, the 500 ms decode step and the VAD onset come to
+about 1 s before the first decode starts; the decode itself adds
+100-200 ms. Without the warm-up the first decode of Qwen3-ASR-0.6B
+took 1.8 s (`first_partial_ms=1846`). The final latency is one
+decode of the remaining buffer plus the postcheck, 180-250 ms.
+
+Observed artefacts: LocalAgreement occasionally doubles a character
+at a segment seam (`一二线线城市` with SenseVoice), and with
+`--language zh` Qwen started two English segments with `他` instead of
+`He`. A 34.7 s English clip with Qwen3-ASR-0.6B: first partial
+2053 ms (not warmed), final 579 ms, 64 partials, text otherwise
+correct.
