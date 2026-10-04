@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+
 from pynput import keyboard, mouse
 
 from manuo.asr.registry import create_backend
@@ -24,6 +26,13 @@ from manuo.output import (
 from manuo.session import BatchSession
 from manuo.session.streaming import StreamingSession
 from manuo.types import Mode, OutputKind
+from manuo.ux import (
+    Controller,
+    HistorySink,
+    Trigger,
+    format_banner,
+    make_feedback,
+)
 
 _SHIFT = (
     keyboard.Key.shift,
@@ -82,11 +91,29 @@ class App:
             config.input,
             sample_rate=config.sample_rate,
         )
-        self.sink = ScriptSink(
+        self.feedback = make_feedback(
+            config.feedback,
+            beep=config.beep,
+        )
+        self.history = HistorySink(
             self._make_sink(config.output),
+            save=config.history,
+        )
+        self.sink = ScriptSink(
+            self.history,
             config.script,
         )
         self.session = self._make_session()
+        self.controller = Controller(
+            self.session,
+            self.feedback,
+            trigger=config.trigger,
+            min_duration=config.min_duration,
+        )
+        rk = config.repeat_hotkey
+        self.repeat_button = (
+            resolve_mouse_button(rk.button) if rk else None
+        )
 
         if config.suppress_hotkey and not self._needs_modifier():
             self.hotkey_grab.grab()
@@ -134,13 +161,31 @@ class App:
             self.backend,
             self.sink,
             sample_rate=self.config.sample_rate,
+            on_state=self._on_state,
+        )
+
+    def _on_state(
+        self,
+        state: str,
+        detail: str = "",
+    ) -> None:
+        if state == "done":
+            # Show the text as pasted (after script conversion).
+            detail = self.history.last_text
+        self.feedback.show(
+            state,
+            detail,
         )
 
     def _print_hotkey_help(self) -> None:
-        log(
-            f"[Hotkey] Hold {self.config.hotkey.label()} "
-            "(either order), release either to transcribe."
-        )
+        label = self.config.hotkey.label()
+        if self.config.trigger is Trigger.TOGGLE:
+            log(f"[Hotkey] Tap {label} to start, tap again to stop.")
+        else:
+            log(
+                f"[Hotkey] Hold {label} "
+                "(either order), release either to transcribe."
+            )
         if self.config.suppress_hotkey:
             if is_x11_session():
                 log(
@@ -170,13 +215,14 @@ class App:
         if not self._hotkey_ready():
             return
         self._chord_active = True
-        self.session.start(reason)
+        self.controller.press(reason)
 
     def _stop_chord(self, reason: str) -> None:
         if not self._chord_active:
             return
         self._chord_active = False
-        self.session.stop(reason)
+        # Toggle mode ignores releases; the next tap stops.
+        self.controller.release(reason)
 
     def _update_hotkey_grab(self) -> None:
         if not self.config.suppress_hotkey:
@@ -191,6 +237,9 @@ class App:
             self.hotkey_grab.ungrab()
 
     def on_key_press(self, key) -> None:
+        if key == keyboard.Key.esc:
+            self.controller.cancel("Esc")
+            return
         changed = False
         if key in _SHIFT:
             self.shift_pressed = True
@@ -232,6 +281,12 @@ class App:
         pressed: bool,
     ) -> None:
         del x, y
+        if pressed and self._is_repeat(button):
+            threading.Thread(
+                target=self._repeat_last,
+                daemon=True,
+            ).start()
+            return
         if button != self.trigger_button:
             return
         btn = self.config.hotkey.button
@@ -242,16 +297,30 @@ class App:
         self._trigger_held = False
         self._stop_chord(f"{btn} released")
 
-    def run(self) -> None:
-        log(
-            f"[Ready] model={self.config.model} "
-            f"mode={self.config.mode.value} "
-            f"input={self.config.input.value} "
-            f"output={self.config.output.value} "
-            f"script={self.config.script.value} "
-            f"hotkey={self.config.hotkey.label()}"
+    def _is_repeat(self, button: mouse.Button) -> bool:
+        rk = self.config.repeat_hotkey
+        if rk is None or button != self.repeat_button:
+            return False
+        return (
+            rk.shift == self.shift_pressed
+            and rk.ctrl == self.ctrl_pressed
+            and rk.alt == self.alt_pressed
         )
-        log("Press Ctrl+C to quit.")
+
+    def _repeat_last(self) -> None:
+        if self.history.repeat():
+            log("[Repeat] Sent the last result again.")
+        else:
+            log("[Repeat] Nothing to repeat yet.")
+
+    def run(self) -> None:
+        device = getattr(self.backend, "device", None)
+        log(
+            format_banner(
+                self.config,
+                device=str(device) if device else None,
+            )
+        )
         kb = keyboard.Listener(
             on_press=self.on_key_press,
             on_release=self.on_key_release,
