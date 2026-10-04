@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Iterator
 
 import numpy as np
@@ -44,7 +45,10 @@ class FileSource:
         path,
         sample_rate: int = 16000,
         chunk_ms: int = 100,
+        realtime: bool = False,
     ) -> None:
+        # ``realtime`` paces chunks like a live mic (simulated capture).
+        self.realtime = realtime
         self.sample_rate = sample_rate
         self.chunk_size = sample_rate * chunk_ms // 1000
         self.audio = load_audio(
@@ -62,7 +66,11 @@ class FileSource:
         return self.audio
 
     def chunks(self) -> Iterator[AudioChunk]:
+        began = time.monotonic()
         for i in range(0, len(self.audio), self.chunk_size):
+            if self.realtime:
+                end = (i + self.chunk_size) / self.sample_rate
+                time.sleep(max(0.0, began + end - time.monotonic()))
             yield AudioChunk(
                 pcm=self.audio[i : i + self.chunk_size],
                 sample_rate=self.sample_rate,

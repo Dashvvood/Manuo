@@ -62,6 +62,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="Override backend model id / checkpoint",
     )
     p.add_argument(
+        "--stream-output",
+        choices=["final", "incremental"],
+        help=(
+            "Streaming mode: paste final text on release "
+            "(default) or type committed text while speaking"
+        ),
+    )
+    p.add_argument(
         "--provider",
         choices=["huggingface", "modelscope"],
         help=(
@@ -138,6 +146,7 @@ def main(argv: list[str] | None = None) -> None:
         output=args.output,
         hotkey=args.hotkey,
         model_id=args.model_id,
+        stream_output=args.stream_output,
     )
     if args.files:
         from manuo.transcribe import transcribe_files

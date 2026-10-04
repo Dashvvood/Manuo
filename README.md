@@ -30,7 +30,8 @@ manuo --output stdout          # 只打印，不碰剪贴板
 manuo --script simplified      # 简体（默认）
 manuo --script traditional     # 繁体
 manuo --hotkey button8         # side button only (no Shift)
-manuo --mode streaming         # falls back if model is batch-only
+manuo --mode streaming         # live preview, paste on release
+manuo --mode streaming --stream-output incremental  # type as you speak
 manuo --input system           # OS playback / loopback
 manuo --list-models
 manuo --list-devices
@@ -43,7 +44,10 @@ Default output: **paste**.
 
 Env overrides: `MANUO_HOTKEY`, `MANUO_OUTPUT`, `MANUO_SCRIPT`,
 `MANUO_PROVIDER`, `MANUO_MODEL`, `MANUO_MODEL_ID`, `MANUO_MODE`,
-`MANUO_INPUT`, `MANUO_DEVICE`.
+`MANUO_INPUT`, `MANUO_DEVICE`, `MANUO_STREAM_OUTPUT`.
+
+Streaming works with every model (batch-only ones are re-decoded
+with LocalAgreement-2); see [docs/streaming.md](docs/streaming.md).
 
 ## Development
 

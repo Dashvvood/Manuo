@@ -108,21 +108,27 @@ class App:
         raise ValueError(f"Unknown output: {kind}")
 
     def _make_session(self):
-        mode = self.config.mode
-        if mode is Mode.STREAMING:
-            if not self.backend.supports_streaming:
+        if self.config.mode is Mode.STREAMING:
+            output = self.config.stream_output
+            # Mid-hold writes release modifiers (stopping a modifier
+            # hotkey); a clipboard keeps only the last fragment.
+            if output == "incremental" and (
+                self._needs_modifier()
+                or self.config.output is OutputKind.CLIPBOARD
+            ):
                 log(
-                    f"[Warn] {self.backend.name} is "
-                    "batch-only; using batch session."
+                    "[Warn] incremental output needs a modifier-free "
+                    "hotkey and paste/type output; using final."
                 )
-                mode = Mode.BATCH
-            else:
-                return StreamingSession(
-                    self.source,
-                    self.backend,
-                    self.sink,
-                    sample_rate=self.config.sample_rate,
-                )
+                output = "final"
+            # Batch-only backends stream via re-decoding.
+            return StreamingSession(
+                self.source,
+                self.backend,
+                self.sink,
+                sample_rate=self.config.sample_rate,
+                output=output,
+            )
         return BatchSession(
             self.source,
             self.backend,
