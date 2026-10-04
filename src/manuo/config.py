@@ -135,6 +135,8 @@ def load_config(
                 f"shift+{btn}" if req else btn
             )
 
+    # Resolve every field once (CLI > env > default) before parsing,
+    # so a bad env value cannot break a run that overrides it.
     script_raw = (
         script
         or os.getenv("MANUO_SCRIPT")
@@ -150,15 +152,36 @@ def load_config(
         or os.getenv("MANUO_OUTPUT")
         or DEFAULT_OUTPUT.value
     )
+    mode_raw = (
+        mode
+        or os.getenv("MANUO_MODE")
+        or DEFAULT_MODE.value
+    )
+    input_raw = (
+        input_kind
+        or os.getenv("MANUO_INPUT")
+        or DEFAULT_INPUT.value
+    )
+    env_model = (os.getenv("MANUO_MODEL") or DEFAULT_MODEL).lower()
+    model_raw = (model or env_model).lower()
+    # MANUO_MODEL_ID belongs to the env/default model, not to --model
+    if not model_id and model_raw == env_model:
+        model_id = os.getenv("MANUO_MODEL_ID")
 
     cfg = Config(
-        model=os.getenv("MANUO_MODEL", DEFAULT_MODEL),
-        mode=Mode(os.getenv("MANUO_MODE", DEFAULT_MODE.value)),
-        input=InputKind(
-            os.getenv("MANUO_INPUT", DEFAULT_INPUT.value)
+        model=model_raw,
+        mode=Mode(mode_raw.lower()),
+        input=InputKind(input_raw.lower()),
+        device=(
+            device
+            or os.getenv("MANUO_DEVICE")
+            or DEFAULT_DEVICE
         ),
-        device=os.getenv("MANUO_DEVICE", DEFAULT_DEVICE),
-        language=os.getenv("MANUO_LANGUAGE", DEFAULT_LANGUAGE),
+        language=(
+            language
+            or os.getenv("MANUO_LANGUAGE")
+            or DEFAULT_LANGUAGE
+        ),
         script=parse_script(script_raw),
         provider=ModelProvider(provider_raw.lower()),
         output=OutputKind(output_raw.lower()),
@@ -167,7 +190,7 @@ def load_config(
             "MANUO_SUPPRESS_HOTKEY",
             True,
         ),
-        model_id=os.getenv("MANUO_MODEL_ID") or None,
+        model_id=model_id or None,
         cache_dir=_default_cache_dir(),
         stream_output=(
             stream_output
@@ -175,24 +198,6 @@ def load_config(
             or "final"
         ).lower(),
     )
-    if model:
-        cfg.model = model
-    if mode:
-        cfg.mode = Mode(mode)
-    if input_kind:
-        cfg.input = InputKind(input_kind)
-    if device:
-        cfg.device = device
-    if language:
-        cfg.language = language
-    if script:
-        cfg.script = parse_script(script)
-    if provider:
-        cfg.provider = ModelProvider(provider.lower())
-    if output:
-        cfg.output = OutputKind(output.lower())
-    if model_id:
-        cfg.model_id = model_id
     # Fill backend-specific default model id if unset
     if not cfg.model_id:
         cfg.model_id = _BACKEND_MODEL_IDS.get(cfg.model)

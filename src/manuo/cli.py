@@ -19,6 +19,10 @@ def build_parser() -> argparse.ArgumentParser:
             "Local ASR voice-to-text input. "
             "Hold hotkey to record, release to paste."
         ),
+        epilog=(
+            "Subcommands: manuo history [-n N]  "
+            "show recent transcripts"
+        ),
     )
     p.add_argument(
         "--version",
@@ -178,6 +182,14 @@ def history_main(argv: list[str]) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Run the CLI; any error exits 1 with one line, no traceback."""
+    try:
+        _main(argv)
+    except Exception as exc:
+        sys.exit(f"[Error] {type(exc).__name__}: {exc}")
+
+
+def _main(argv: list[str] | None) -> None:
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["history"]:
         history_main(argv[1:])

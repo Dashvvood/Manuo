@@ -74,8 +74,11 @@ class BatchSession:
                 self._on_state("error", str(exc))
                 return
             duration = time.time() - self._started_at
+            samples = int(audio.shape[0]) if audio.size else 0
+            # Mark busy before the worker starts so a quick re-press
+            # cannot run two transcriptions on one model.
+            self._busy = samples > 0
 
-        samples = int(audio.shape[0]) if audio.size else 0
         log(
             f"[Recording] duration={duration:.2f}s, "
             f"samples={samples}"
@@ -104,8 +107,6 @@ class BatchSession:
         log(f"[State] recording=CANCELLED{suffix}")
 
     def _transcribe(self, audio: np.ndarray) -> None:
-        with self._lock:
-            self._busy = True
         log("[State] transcribing=ON")
         try:
             text = self.backend.transcribe(
