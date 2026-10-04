@@ -16,6 +16,9 @@ DEFAULT_MODEL_ID = "large-v3"
 class WhisperBackend:
     name = "whisper"
     supports_streaming = False
+    # Hotwords as initial_prompt; scores of the last decode.
+    context = ""
+    last_scores: dict | None = None
 
     def __init__(
         self,
@@ -74,7 +77,9 @@ class WhisperBackend:
             audio,
             language=self.language or None,
             fp16=self.device.startswith("cuda"),
+            initial_prompt=self.context or None,
         )
+        self.last_scores = _scores(result.get("segments") or [])
         return str(result.get("text", "")).strip()
 
     def stream(
@@ -85,3 +90,20 @@ class WhisperBackend:
         raise StreamingNotSupported(
             "Whisper is batch-only; use --mode batch"
         )
+
+
+def _scores(segments: list[dict]) -> dict | None:
+    """Token-weighted avg_logprob; worst no_speech/compression."""
+    if not segments:
+        return None
+    logprob = np.average(
+        [s["avg_logprob"] for s in segments],
+        weights=[max(len(s["tokens"]), 1) for s in segments],
+    )
+    return {
+        "avg_logprob": float(logprob),
+        "no_speech_prob": max(s["no_speech_prob"] for s in segments),
+        "compression_ratio": max(
+            s["compression_ratio"] for s in segments
+        ),
+    }

@@ -107,7 +107,10 @@ def test_gate_skips_silence_before_decoding():
         ("今天天气不错。谢谢观看。", "今天天气不错。"),
         ("Thank you for watching.", ""),
         ("字幕由Amara.org社区提供", ""),
-        ("请不吝点赞 订阅 转发 打赏支持明镜与点点栏目", ""),
+        (
+            "请不吝点赞 订阅 转发 打赏支持明镜与点点栏目",
+            "",
+        ),
         ("谢谢你帮我看一下", "谢谢你帮我看一下"),
     ],
 )
@@ -161,7 +164,11 @@ def test_prompt_echo_is_dropped(hotwords_file):
         ("版本2.0很好", {}, "版本2.0很好"),
         ("hello，world。", {}, "hello,world."),
         ("你好,世界.", {"punct_fix": False}, "你好,世界."),
-        ("用Python写3个", {"cjk_spacing": True}, "用 Python 写 3 个"),
+        (
+            "用Python写3个",
+            {"cjk_spacing": True},
+            "用 Python 写 3 个",
+        ),
         ("好的。", {"trailing_punct": "strip"}, "好的"),
         ("真的吗？", {"trailing_punct": "strip"}, "真的吗？"),
     ],
