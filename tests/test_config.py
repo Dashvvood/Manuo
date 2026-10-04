@@ -130,3 +130,45 @@ def test_parse_script_aliases(
 def test_parse_script_rejects_unknown():
     with pytest.raises(ValueError, match="Unknown script"):
         parse_script("klingon")
+
+
+def test_cli_switches_beat_env(monkeypatch):
+    from manuo.cli import build_parser
+
+    monkeypatch.setenv("MANUO_BEEP", "1")
+    monkeypatch.setenv("MANUO_HISTORY", "1")
+    monkeypatch.setenv("MANUO_LLM_URL", "http://x/v1")
+    args = build_parser().parse_args(
+        [
+            "--beep",
+            "off",
+            "--history",
+            "off",
+            "--hallucination-filter",
+            "off",
+            "--llm-url",
+            "off",
+        ]
+    )
+    cfg = load_config(
+        beep=args.beep,
+        history=args.history,
+        postcheck=vars(args),
+    )
+    assert cfg.beep is False
+    assert cfg.history is False
+    assert cfg.postcheck.hallucination_filter is False
+    assert cfg.postcheck.llm_url is None
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["--beep", "maybe"])
+
+
+def test_postcheck_env_values_are_lowercased_and_checked(monkeypatch):
+    monkeypatch.setenv("MANUO_CONFIDENCE", "Refuse")
+    monkeypatch.setenv("MANUO_TRAILING_PUNCT", "STRIP")
+    cfg = load_config().postcheck
+    assert cfg.confidence == "refuse"
+    assert cfg.trailing_punct == "strip"
+    monkeypatch.setenv("MANUO_CONFIDENCE", "maybe")
+    with pytest.raises(ValueError, match="maybe"):
+        load_config()

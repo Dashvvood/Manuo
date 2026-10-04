@@ -10,7 +10,7 @@ from manuo.asr.registry import list_models
 from manuo.audio.devices import list_devices
 from manuo.config import load_config
 from manuo.log import log
-from manuo.postcheck import add_arguments
+from manuo.postcheck import add_arguments, parse_switch
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -138,9 +138,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument(
         "--beep",
-        action="store_true",
-        default=None,
-        help="Play short start/stop cues",
+        type=parse_switch,
+        metavar="on|off",
+        help="Play short start/stop cues (default: off)",
+    )
+    p.add_argument(
+        "--history",
+        type=parse_switch,
+        metavar="on|off",
+        help=(
+            "Save transcripts to ~/.local/share/manuo/history.jsonl "
+            "(default: on)"
+        ),
     )
     p.add_argument(
         "--repeat-hotkey",
@@ -233,6 +242,7 @@ def _main(argv: list[str] | None) -> None:
         min_duration=args.min_duration,
         feedback=args.feedback,
         beep=args.beep,
+        history=args.history,
         repeat_hotkey=args.repeat_hotkey,
         postcheck=vars(args),
     )

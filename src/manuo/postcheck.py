@@ -78,6 +78,28 @@ def _bool(raw: str) -> bool:
     return raw.strip().lower() in _TRUE
 
 
+def parse_switch(raw: str) -> bool:
+    """``on`` / ``off`` (also 1/0, true/false) for CLI switches."""
+    value = raw.strip().lower()
+    if value in _TRUE or value == "on":
+        return True
+    if value in {"0", "false", "no", "off"}:
+        return False
+    raise ValueError(f"expected on or off, got {raw!r}")
+
+
+def _choice(*options: str):
+    def parse(raw: str) -> str:
+        value = raw.strip().lower()
+        if value not in options:
+            raise ValueError(
+                f"expected one of {', '.join(options)}, got {raw!r}"
+            )
+        return value
+
+    return parse
+
+
 def dbfs(raw: str) -> float:
     """Parse a dBFS threshold; ``off`` disables the gate."""
     if raw.strip().lower() in {"off", "none", ""}:
@@ -91,8 +113,10 @@ _PARSERS = {
     "hotwords": Path,
     "punct_fix": _bool,
     "cjk_spacing": _bool,
+    "trailing_punct": _choice("keep", "strip"),
     "llm_timeout": float,
     "llm_max_edit": float,
+    "confidence": _choice("off", "warn", "refuse"),
 }
 
 
@@ -108,6 +132,8 @@ def load_postcheck(cli: dict | None = None) -> PostCheckConfig:
                 continue
             value = _PARSERS.get(f.name, str)(raw)
         setattr(cfg, f.name, value)
+    if cfg.llm_url and cfg.llm_url.lower() in {"off", "none"}:
+        cfg.llm_url = None
     if cfg.hotwords is None:
         default = Path.home() / ".config/manuo/hotwords.txt"
         cfg.hotwords = default if default.is_file() else None
@@ -126,11 +152,10 @@ def add_arguments(parser) -> None:
         ),
     )
     g.add_argument(
-        "--no-hallucination-filter",
-        dest="hallucination_filter",
-        action="store_const",
-        const=False,
-        help="Keep phantom phrases and repetition loops",
+        "--hallucination-filter",
+        type=parse_switch,
+        metavar="on|off",
+        help="Drop phantom phrases and repetition loops (default: on)",
     )
     g.add_argument(
         "--hotwords",
@@ -142,17 +167,16 @@ def add_arguments(parser) -> None:
         ),
     )
     g.add_argument(
-        "--no-punct-fix",
-        dest="punct_fix",
-        action="store_const",
-        const=False,
-        help="Keep half/full-width punctuation as decoded",
+        "--punct-fix",
+        type=parse_switch,
+        metavar="on|off",
+        help="Match punctuation width to the script (default: on)",
     )
     g.add_argument(
         "--cjk-spacing",
-        action="store_const",
-        const=True,
-        help="Insert spaces between CJK and Latin/digits",
+        type=parse_switch,
+        metavar="on|off",
+        help="Space between CJK and Latin/digits (default: off)",
     )
     g.add_argument(
         "--trailing-punct",
@@ -164,7 +188,7 @@ def add_arguments(parser) -> None:
         metavar="URL",
         help=(
             "OpenAI-compatible chat completions URL "
-            "for LLM correction (default: off)"
+            "for LLM correction; off disables (default: off)"
         ),
     )
     g.add_argument(

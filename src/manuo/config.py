@@ -127,6 +127,7 @@ def load_config(
     min_duration: float | None = None,
     feedback: str | None = None,
     beep: bool | None = None,
+    history: bool | None = None,
     repeat_hotkey: str | None = None,
     postcheck: dict | None = None,
 ) -> Config:
@@ -227,6 +228,7 @@ def load_config(
         min_duration=min_duration,
         feedback=feedback,
         beep=beep,
+        history=history,
         repeat_hotkey=repeat_hotkey,
     )
     return cfg
@@ -239,6 +241,7 @@ def _apply_ux(
     min_duration: float | None,
     feedback: str | None,
     beep: bool | None,
+    history: bool | None,
     repeat_hotkey: str | None,
 ) -> None:
     """Interaction settings: CLI > env > defaults."""
@@ -261,9 +264,13 @@ def _apply_ux(
             False,
         )
     )
-    cfg.history = _env_bool(
-        "MANUO_HISTORY",
-        True,
+    cfg.history = (
+        history
+        if history is not None
+        else _env_bool(
+            "MANUO_HISTORY",
+            True,
+        )
     )
     repeat_raw = repeat_hotkey or os.getenv("MANUO_REPEAT_HOTKEY")
     if repeat_raw:
