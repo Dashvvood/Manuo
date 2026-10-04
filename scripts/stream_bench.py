@@ -9,6 +9,7 @@ import argparse
 import sys
 import time
 
+from manuo.asr import warm_up
 from manuo.asr.registry import create_backend
 from manuo.audio.file import FileSource
 from manuo.config import load_config
@@ -50,6 +51,10 @@ def main() -> None:
         vad_dbfs=config.vad_dbfs,
     )
     backend.load()
+    warm_up(
+        backend.inner,
+        config.sample_rate,
+    )
     source = FileSource(
         args.path,
         realtime=True,
