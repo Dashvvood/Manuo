@@ -37,18 +37,21 @@ manuo --list-devices
 ```
 
 Default hotkey: hold **Shift + mouse button8** (either order),
-release either to paste.
-Default Chinese script: **simplified** (简体).
+release either to paste. `back`/`forward` are aliases for
+`button8`/`button9`.
+Default Chinese script: **simplified** (简体). Conversion changes
+characters only (软件 → 軟件), never regional vocabulary.
 Default output: **paste**.
 
 Env overrides: `MANUO_HOTKEY`, `MANUO_OUTPUT`, `MANUO_SCRIPT`,
 `MANUO_PROVIDER`, `MANUO_MODEL`, `MANUO_MODEL_ID`, `MANUO_MODE`,
-`MANUO_INPUT`, `MANUO_DEVICE`.
+`MANUO_INPUT`, `MANUO_DEVICE`. CLI flags win over env, and
+`MANUO_MODEL_ID` is ignored when `--model` picks a different backend.
 
 ## Development
 
 ```bash
-uv sync                        # includes the dev group (pytest)
+uv sync                        # includes the dev group
 uv run pytest -q               # no GPU, mic or display needed
 ```
 
