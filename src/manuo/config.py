@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from manuo.hotkey import HotkeySpec, parse_hotkey
+from manuo.postcheck import PostCheckConfig, load_postcheck
 from manuo.types import (
     ChineseScript,
     InputKind,
@@ -80,6 +81,9 @@ class Config:
     suppress_hotkey: bool = True
     model_id: str | None = None
     cache_dir: Path | None = None
+    postcheck: PostCheckConfig = field(
+        default_factory=PostCheckConfig
+    )
 
 
 def _env_bool(name: str, default: bool) -> bool:
@@ -101,6 +105,7 @@ def load_config(
     output: str | None = None,
     hotkey: str | None = None,
     model_id: str | None = None,
+    postcheck: dict | None = None,
 ) -> Config:
     hotkey_raw = (
         hotkey
@@ -150,6 +155,7 @@ def load_config(
         ),
         model_id=os.getenv("MANUO_MODEL_ID") or None,
         cache_dir=_default_cache_dir(),
+        postcheck=load_postcheck(postcheck),
     )
     if model:
         cfg.model = model

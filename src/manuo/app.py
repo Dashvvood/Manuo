@@ -21,6 +21,7 @@ from manuo.output import (
     StdoutSink,
     TypeSink,
 )
+from manuo.postcheck import PostCheckBackend
 from manuo.session import BatchSession
 from manuo.session.streaming import StreamingSession
 from manuo.types import Mode, OutputKind
@@ -64,12 +65,16 @@ class App:
         self._print_hotkey_help()
         print_defaults()
 
-        self.backend = create_backend(
-            config.model,
-            device=config.device,
-            language=config.language,
-            model_id=config.model_id,
-            provider=config.provider,
+        self.backend = PostCheckBackend(
+            create_backend(
+                config.model,
+                device=config.device,
+                language=config.language,
+                model_id=config.model_id,
+                provider=config.provider,
+            ),
+            config.postcheck,
+            config.script,
         )
         if config.cache_dir and hasattr(
             self.backend,

@@ -8,6 +8,7 @@ from contextlib import redirect_stdout
 from manuo.asr.registry import create_backend
 from manuo.audio.file import load_audio
 from manuo.config import Config
+from manuo.postcheck import PostCheckBackend
 from manuo.text import convert_script
 
 
@@ -16,12 +17,16 @@ def transcribe_files(
     paths: list[str],
 ) -> None:
     """Print one transcript line per file; logs go to stderr."""
-    backend = create_backend(
-        config.model,
-        device=config.device,
-        language=config.language,
-        model_id=config.model_id,
-        provider=config.provider,
+    backend = PostCheckBackend(
+        create_backend(
+            config.model,
+            device=config.device,
+            language=config.language,
+            model_id=config.model_id,
+            provider=config.provider,
+        ),
+        config.postcheck,
+        config.script,
     )
     with redirect_stdout(sys.stderr):
         backend.load()

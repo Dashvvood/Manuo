@@ -10,6 +10,7 @@ from manuo.asr.registry import list_models
 from manuo.audio.devices import list_devices
 from manuo.config import load_config
 from manuo.log import log
+from manuo.postcheck import add_arguments
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -112,6 +113,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="List ASR backends and exit",
     )
+    add_arguments(p)
     return p
 
 
@@ -138,6 +140,7 @@ def main(argv: list[str] | None = None) -> None:
         output=args.output,
         hotkey=args.hotkey,
         model_id=args.model_id,
+        postcheck=vars(args),
     )
     if args.files:
         from manuo.transcribe import transcribe_files
