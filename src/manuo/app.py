@@ -108,21 +108,15 @@ class App:
         raise ValueError(f"Unknown output: {kind}")
 
     def _make_session(self):
-        mode = self.config.mode
-        if mode is Mode.STREAMING:
-            if not self.backend.supports_streaming:
-                log(
-                    f"[Warn] {self.backend.name} is "
-                    "batch-only; using batch session."
-                )
-                mode = Mode.BATCH
-            else:
-                return StreamingSession(
-                    self.source,
-                    self.backend,
-                    self.sink,
-                    sample_rate=self.config.sample_rate,
-                )
+        if self.config.mode is Mode.STREAMING:
+            # Batch-only backends stream via re-decoding.
+            return StreamingSession(
+                self.source,
+                self.backend,
+                self.sink,
+                sample_rate=self.config.sample_rate,
+                output=self.config.stream_output,
+            )
         return BatchSession(
             self.source,
             self.backend,

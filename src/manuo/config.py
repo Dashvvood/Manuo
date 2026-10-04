@@ -80,6 +80,9 @@ class Config:
     suppress_hotkey: bool = True
     model_id: str | None = None
     cache_dir: Path | None = None
+    # Streaming mode: "final" pastes once on release, "incremental"
+    # types each committed segment while you speak.
+    stream_output: str = "final"
 
 
 def _env_bool(name: str, default: bool) -> bool:
@@ -101,6 +104,7 @@ def load_config(
     output: str | None = None,
     hotkey: str | None = None,
     model_id: str | None = None,
+    stream_output: str | None = None,
 ) -> Config:
     hotkey_raw = (
         hotkey
@@ -150,6 +154,11 @@ def load_config(
         ),
         model_id=os.getenv("MANUO_MODEL_ID") or None,
         cache_dir=_default_cache_dir(),
+        stream_output=(
+            stream_output
+            or os.getenv("MANUO_STREAM_OUTPUT")
+            or "final"
+        ).lower(),
     )
     if model:
         cfg.model = model
