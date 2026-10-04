@@ -28,7 +28,7 @@ class BatchSession:
         self._busy = False
         self._recording = False
         self._started_at = 0.0
-        # on_state(state, detail): transcribing/done/empty/error
+        # on_state(state, detail): done/empty/error
         self._on_state = on_state or (lambda state, detail="": None)
 
     @property
@@ -81,6 +81,7 @@ class BatchSession:
         )
         if samples == 0:
             log("[Recording] No audio captured.")
+            self._on_state("empty")
             return
         threading.Thread(
             target=self._transcribe,
@@ -105,7 +106,6 @@ class BatchSession:
         with self._lock:
             self._busy = True
         log("[State] transcribing=ON")
-        self._on_state("transcribing")
         try:
             text = self.backend.transcribe(
                 audio,

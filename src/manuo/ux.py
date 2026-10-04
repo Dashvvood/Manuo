@@ -116,6 +116,8 @@ class Controller:
                 detail,
             )
             return
+        # Before stop(): a fast backend may report done first.
+        self.feedback.show(State.TRANSCRIBING)
         self.session.stop(reason)
 
 

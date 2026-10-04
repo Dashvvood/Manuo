@@ -42,8 +42,10 @@ button held the whole time, and lost results cannot be recovered.
 - `Controller` (`src/manuo/ux.py`) owns the press/release/cancel
   logic and is the only thing `App` calls. It is lock-protected
   because the keyboard and mouse listeners run on separate threads.
-- `BatchSession` reports `transcribing`, `done`, `empty` and `error`
-  through an optional `on_state` callback, and gained `cancel()`.
+- The controller shows `transcribing` the moment the hotkey is
+  released (before `stop()`, so a fast backend cannot overtake it).
+  `BatchSession` then reports `done`, `empty` or `error` through an
+  optional `on_state` callback, and gained `cancel()`.
 - A refused start (still transcribing, mic failed) is detected by
   checking `session.recording` after `start()`, so the controller
   never believes it is recording when it is not.

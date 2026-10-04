@@ -109,7 +109,10 @@ def test_hold_records_until_release():
     clock.now = 1.0
     ctl.release()
     assert ctl.session.calls == ["start", "stop"]
-    assert events.states == [State.RECORDING]
+    assert events.states == [
+        State.RECORDING,
+        State.TRANSCRIBING,
+    ]
     assert not ctl.recording
 
 
@@ -352,25 +355,21 @@ def run_batch(text: str):
     session.start()
     session.stop()
     for _ in range(200):
-        if not session.busy and events.seen:
-            if events.states[-1] is not State.TRANSCRIBING:
-                break
+        if events.seen and not session.busy:
+            break
         time.sleep(0.01)
     return events, sink
 
 
 def test_batch_session_reports_done():
     events, sink = run_batch("hello")
-    assert events.seen == [
-        (State.TRANSCRIBING, ""),
-        (State.DONE, "hello"),
-    ]
+    assert events.seen == [(State.DONE, "hello")]
     assert sink.texts == ["hello"]
 
 
 def test_batch_session_reports_empty_and_error():
     events, _ = run_batch("")
-    assert events.states == [State.TRANSCRIBING, State.EMPTY]
+    assert events.states == [State.EMPTY]
     events, _ = run_batch("boom")
     assert events.seen[-1] == (State.ERROR, "boom")
 
