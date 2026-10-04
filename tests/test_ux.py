@@ -189,7 +189,10 @@ def test_feedback_survives_handler_errors():
         boom,
         lambda state, detail: seen.append(state),
     )
-    fb.show("done", "hi")
+    fb.show(
+        "done",
+        "hi",
+    )
     assert seen == [State.DONE]
 
 
@@ -213,8 +216,14 @@ def test_notify_sender_replaces_previous_popup():
         return Done()
 
     send = NotifySender(run=run)
-    send(State.RECORDING, "")
-    send(State.DONE, "你好")
+    send(
+        State.RECORDING,
+        "",
+    )
+    send(
+        State.DONE,
+        "你好",
+    )
     send._queue.join()
     assert "--replace-id" not in calls[0]
     assert calls[1][-4:] == [
@@ -249,7 +258,10 @@ def test_history_sink_saves_and_repeats(tmp_path):
 
 
 def test_history_can_be_disabled(monkeypatch):
-    monkeypatch.setenv("MANUO_HISTORY", "0")
+    monkeypatch.setenv(
+        "MANUO_HISTORY",
+        "0",
+    )
     cfg = load_config()
     sink = HistorySink(
         ListSink(),
@@ -283,9 +295,18 @@ def test_config_ux_defaults_and_overrides(monkeypatch):
     assert not cfg.beep
     assert cfg.history
     assert cfg.repeat_hotkey is None
-    monkeypatch.setenv("MANUO_TRIGGER", "toggle")
-    monkeypatch.setenv("MANUO_MIN_DURATION", "0.5")
-    monkeypatch.setenv("MANUO_BEEP", "1")
+    monkeypatch.setenv(
+        "MANUO_TRIGGER",
+        "toggle",
+    )
+    monkeypatch.setenv(
+        "MANUO_MIN_DURATION",
+        "0.5",
+    )
+    monkeypatch.setenv(
+        "MANUO_BEEP",
+        "1",
+    )
     cfg = load_config(
         feedback="none",
         repeat_hotkey="ctrl+button9",

@@ -255,9 +255,13 @@ def cue_tone(
 
     n = int(sample_rate * ms / 1000)
     t = np.arange(n) / sample_rate
+    edge = np.minimum(
+        t,
+        t[::-1],
+    )
     fade = np.minimum(
         1.0,
-        np.minimum(t, t[::-1]) * 200,
+        edge * 200,
     )
     parts = [0.2 * np.sin(2 * np.pi * f * t) * fade for f in freqs]
     return np.concatenate(parts).astype(np.float32)
@@ -302,7 +306,11 @@ def append_history(
             "text": text,
         }
         with path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+            line = json.dumps(
+                entry,
+                ensure_ascii=False,
+            )
+            fh.write(line + "\n")
     except OSError as exc:
         log(f"[History] Could not save: {exc}")
 
