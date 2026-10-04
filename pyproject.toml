@@ -41,7 +41,7 @@ faster-whisper = [
     "faster-whisper>=1.1",
 ]
 all = [
-    "manuo[qwen-asr]",
+    "manuo[qwen-asr,whisper,mimo-asr,sensevoice,faster-whisper]",
 ]
 
 [dependency-groups]

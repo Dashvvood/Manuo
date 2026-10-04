@@ -1066,10 +1066,14 @@ dependencies = [
 
 [package.optional-dependencies]
 all = [
+    { name = "faster-whisper" },
+    { name = "huggingface-hub" },
     { name = "llvmlite" },
     { name = "modelscope" },
     { name = "numba" },
+    { name = "openai-whisper" },
     { name = "qwen-asr" },
+    { name = "sherpa-onnx" },
 ]
 faster-whisper = [
     { name = "faster-whisper" },
@@ -1103,7 +1107,7 @@ requires-dist = [
     { name = "faster-whisper", marker = "extra == 'faster-whisper'", specifier = ">=1.1" },
     { name = "huggingface-hub", marker = "extra == 'sensevoice'" },
     { name = "llvmlite", marker = "extra == 'qwen-asr'", specifier = ">=0.44" },
-    { name = "manuo", extras = ["qwen-asr"], marker = "extra == 'all'" },
+    { name = "manuo", extras = ["qwen-asr", "whisper", "mimo-asr", "sensevoice", "faster-whisper"], marker = "extra == 'all'" },
     { name = "modelscope", marker = "extra == 'qwen-asr'" },
     { name = "numba", marker = "extra == 'qwen-asr'", specifier = ">=0.61" },
     { name = "numpy", specifier = ">=1.26.4" },

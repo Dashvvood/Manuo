@@ -80,3 +80,20 @@ def test_cli_bad_env_value_exits_cleanly(
 def test_cli_list_models(capsys):
     main(["--list-models"])
     assert "fake" in capsys.readouterr().out.split()
+
+
+def test_all_extra_installs_every_backend():
+    import tomllib
+    from pathlib import Path
+
+    from manuo.config import DEFAULT_MODEL
+
+    pyproject = Path(__file__).parents[1] / "pyproject.toml"
+    extras = tomllib.loads(pyproject.read_text())["project"][
+        "optional-dependencies"
+    ]
+    (spec,) = extras["all"]
+    bundled = set(spec[len("manuo[") : -1].split(","))
+    needed = {extra for _, _, extra in registry.BACKENDS.values()}
+    assert needed - {""} <= bundled
+    assert registry.BACKENDS[DEFAULT_MODEL][2] in bundled
