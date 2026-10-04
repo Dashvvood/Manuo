@@ -11,11 +11,10 @@ from manuo.log import log
 if TYPE_CHECKING:
     from pynput import mouse
 
+# pynput on X11 numbers the side buttons; x1/x2 exist only on win32.
 MOUSE_BUTTON_ALIASES = {
-    "x1": "x1",
-    "back": "x1",
-    "x2": "x2",
-    "forward": "x2",
+    "back": "button8",
+    "forward": "button9",
     "button8": "button8",
     "button9": "button9",
     "middle": "middle",
@@ -168,23 +167,36 @@ class X11HotkeyGrab:
             mask |= self._X.Mod1Mask
         return mask
 
+    def _grab_masks(self) -> list[int]:
+        """Modifier mask plus CapsLock/NumLock variants.
+
+        X11 grabs match modifiers exactly, so without these the chord
+        never fires while NumLock (Mod2) or CapsLock is on.
+        """
+        mask = self._modifier_mask()
+        if mask == self._X.AnyModifier:
+            return [mask]
+        lock = self._X.LockMask
+        num = self._X.Mod2Mask
+        return [mask | extra for extra in (0, lock, num, lock | num)]
+
     def grab(self) -> None:
         if self.grabbed or not self.available():
             return
         try:
             self._ensure_display()
-            modifiers = self._modifier_mask()
-            self._root.grab_button(
-                self.button_code,
-                modifiers,
-                False,
-                self._X.ButtonPressMask
-                | self._X.ButtonReleaseMask,
-                self._X.GrabModeAsync,
-                self._X.GrabModeAsync,
-                0,
-                0,
-            )
+            for modifiers in self._grab_masks():
+                self._root.grab_button(
+                    self.button_code,
+                    modifiers,
+                    False,
+                    self._X.ButtonPressMask
+                    | self._X.ButtonReleaseMask,
+                    self._X.GrabModeAsync,
+                    self._X.GrabModeAsync,
+                    0,
+                    0,
+                )
             self._display.sync()
             self.grabbed = True
             log(
@@ -198,10 +210,11 @@ class X11HotkeyGrab:
         if not self.grabbed or self._display is None:
             return
         try:
-            self._root.ungrab_button(
-                self.button_code,
-                self._modifier_mask(),
-            )
+            for modifiers in self._grab_masks():
+                self._root.ungrab_button(
+                    self.button_code,
+                    modifiers,
+                )
             self._display.sync()
             log(
                 f"[Grab] Released mouse button "
