@@ -291,12 +291,16 @@ def play_cue(
     freqs = _CUES.get(state)
     if not freqs:
         return
-    import sounddevice as sd
+    # Runs on its own thread, outside Feedback's error guard.
+    try:
+        import sounddevice as sd
 
-    sd.play(
-        cue_tone(freqs),
-        22050,
-    )
+        sd.play(
+            cue_tone(freqs),
+            22050,
+        )
+    except Exception as exc:
+        log(f"[UX] Beep failed: {exc}")
 
 
 def history_path() -> Path:
@@ -320,7 +324,17 @@ def append_history(
             "ts": datetime.now().isoformat(timespec="seconds"),
             "text": text,
         }
-        with path.open("a", encoding="utf-8") as fh:
+        # Owner-only: transcripts can be private.
+        fd = os.open(
+            path,
+            os.O_WRONLY | os.O_CREAT | os.O_APPEND,
+            0o600,
+        )
+        with os.fdopen(
+            fd,
+            "a",
+            encoding="utf-8",
+        ) as fh:
             line = json.dumps(
                 entry,
                 ensure_ascii=False,

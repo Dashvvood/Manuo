@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 import time
 
 import numpy as np
@@ -19,9 +20,11 @@ from manuo.ux import (
     State,
     Trigger,
     cue_tone,
+    append_history,
     format_banner,
     history_path,
     make_feedback,
+    play_cue,
     read_history,
 )
 
@@ -409,3 +412,42 @@ def test_batch_session_cancel_skips_transcription():
     assert not session.recording
     assert sink.texts == []
     assert events.seen == []
+
+
+def test_batch_session_reports_audio_read_error():
+    class BrokenSource(ArraySource):
+        def read_all(self):
+            raise OSError("device gone")
+
+    events = Events()
+    session = BatchSession(
+        BrokenSource(1.0),
+        TextBackend("hello"),
+        ListSink(),
+        on_state=events.show,
+    )
+    session.start()
+    session.stop()
+    assert events.seen == [(State.ERROR, "device gone")]
+
+
+def test_play_cue_swallows_audio_errors(monkeypatch):
+    class NoAudio:
+        def play(self, *args):
+            raise OSError("no output device")
+
+    monkeypatch.setitem(
+        sys.modules,
+        "sounddevice",
+        NoAudio(),
+    )
+    play_cue(State.RECORDING)
+
+
+def test_history_file_is_private(tmp_path):
+    path = tmp_path / "h.jsonl"
+    append_history(
+        "secret",
+        path,
+    )
+    assert path.stat().st_mode & 0o777 == 0o600

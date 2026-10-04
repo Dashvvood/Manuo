@@ -71,6 +71,7 @@ class BatchSession:
             except Exception as exc:
                 log(f"[Error] Failed to stop audio: {exc}")
                 traceback.print_exc()
+                self._on_state("error", str(exc))
                 return
             duration = time.time() - self._started_at
 
