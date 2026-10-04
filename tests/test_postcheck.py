@@ -343,6 +343,7 @@ def test_streaming_final_is_checked(tmp_path):
         )
         session.start()
         session.stop()
+        session.wait()
         assert sink.texts == expected
 
 

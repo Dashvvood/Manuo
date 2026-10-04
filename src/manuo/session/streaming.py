@@ -26,6 +26,8 @@ from manuo.types import AudioChunk, TranscriptEvent
 FINAL = "final"
 INCREMENTAL = "incremental"
 STREAM_OUTPUTS = (FINAL, INCREMENTAL)
+# Energy VAD threshold for re-decoded (batch-only) backends.
+DEFAULT_VAD_DBFS = -45.0
 
 _CJK = "぀-ヿ㐀-鿿豈-﫿"
 _TOKEN = re.compile(rf"[{_CJK}]\s*|[^\s{_CJK}]+\s*")
@@ -58,7 +60,7 @@ class EnergyVAD:
 
     def __init__(
         self,
-        threshold_db: float = -45.0,
+        threshold_db: float = DEFAULT_VAD_DBFS,
     ) -> None:
         self.threshold = 10 ** (threshold_db / 20)
 
@@ -252,6 +254,8 @@ class StreamingSession:
         output: str = FINAL,
         listeners: list[Callable[[TranscriptEvent], None]]
         | None = None,
+        on_state: Callable[..., None] | None = None,
+        vad_dbfs: float = DEFAULT_VAD_DBFS,
     ) -> None:
         if output not in STREAM_OUTPUTS:
             raise ValueError(f"Unknown stream output: {output!r}")
@@ -263,10 +267,13 @@ class StreamingSession:
         self.listeners = (
             [StatusLine()] if listeners is None else listeners
         )
+        self.vad_dbfs = vad_dbfs
+        self._on_state = on_state or (lambda state, detail="": None)
         self.latency: dict[str, float] = {}
         self._lock = threading.Lock()
         self._busy = False
         self._recording = False
+        self._cancelled = False
         self._thread: threading.Thread | None = None
         self._started = 0.0
         self._stopped = 0.0
@@ -295,6 +302,7 @@ class StreamingSession:
                 return
             self._recording = True
             self._busy = True
+            self._cancelled = False
             self._started = time.monotonic()
             self._stopped = 0.0
             self.latency = {}
@@ -307,20 +315,37 @@ class StreamingSession:
             self._thread.start()
 
     def stop(self, reason: str = "") -> None:
+        """Stop recording; the worker finishes in the background."""
+        self._end("OFF", reason)
+
+    def cancel(self, reason: str = "") -> None:
+        """Stop recording and discard the result."""
+        self._end("CANCELLED", reason, cancelled=True)
+
+    def wait(self, timeout: float = 30.0) -> None:
+        """Block until the worker has written the final text."""
+        thread = self._thread
+        if thread is not None:
+            thread.join(timeout=timeout)
+
+    def _end(
+        self,
+        state: str,
+        reason: str,
+        cancelled: bool = False,
+    ) -> None:
         with self._lock:
             if not self._recording:
                 return
             self._recording = False
+            self._cancelled = cancelled
             self._stopped = time.monotonic()
             suffix = f" ({reason})" if reason else ""
-            log(f"[State] streaming=OFF{suffix}")
+            log(f"[State] streaming={state}{suffix}")
             try:
                 self.source.stop()
             except Exception as exc:
                 log(f"[Error] Failed to stop audio: {exc}")
-        if self._thread is not None:
-            self._thread.join(timeout=30.0)
-            self._thread = None
 
     def _events(self) -> Iterator[TranscriptEvent]:
         chunks = self.source.chunks()
@@ -329,10 +354,12 @@ class StreamingSession:
         return redecode_stream(
             self.backend,
             chunks,
+            vad=EnergyVAD(self.vad_dbfs),
         )
 
     def _run_stream(self) -> None:
         written = ""
+        final = ""
         try:
             for event in self._events():
                 now = time.monotonic()
@@ -346,10 +373,12 @@ class StreamingSession:
                     self.latency["final_ms"] = (
                         now - (self._stopped or now)
                     ) * 1000
-                    text = event.text
+                    text = final = event.text
                 elif self.output == INCREMENTAL:
                     text = event.committed
                 else:
+                    continue
+                if self._cancelled:
                     continue
                 delta = text[len(written) :]
                 if delta and text.startswith(written):
@@ -357,9 +386,16 @@ class StreamingSession:
                     written = text
                 if event.is_final and event.text:
                     log(f"[Final] {event.text}")
+            if self._cancelled:
+                return
+            if final:
+                self._on_state("done", final)
+            else:
+                self._on_state("empty")
         except Exception as exc:
             log(f"[Error] Streaming failed: {exc}")
             traceback.print_exc()
+            self._on_state("error", str(exc))
         finally:
             with self._lock:
                 self._busy = False

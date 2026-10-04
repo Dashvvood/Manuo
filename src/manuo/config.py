@@ -8,6 +8,7 @@ from pathlib import Path
 
 from manuo.hotkey import HotkeySpec, parse_hotkey
 from manuo.postcheck import PostCheckConfig, load_postcheck
+from manuo.session.streaming import DEFAULT_VAD_DBFS, STREAM_OUTPUTS
 from manuo.types import (
     ChineseScript,
     InputKind,
@@ -89,6 +90,7 @@ class Config:
     # Streaming mode: "final" pastes once on release, "incremental"
     # types each committed segment while you speak.
     stream_output: str = "final"
+    vad_dbfs: float = DEFAULT_VAD_DBFS
     trigger: Trigger = DEFAULT_TRIGGER
     min_duration: float = DEFAULT_MIN_DURATION
     feedback: FeedbackKind = DEFAULT_FEEDBACK
@@ -120,6 +122,7 @@ def load_config(
     hotkey: str | None = None,
     model_id: str | None = None,
     stream_output: str | None = None,
+    vad_dbfs: float | None = None,
     trigger: str | None = None,
     min_duration: float | None = None,
     feedback: str | None = None,
@@ -205,6 +208,16 @@ def load_config(
         ).lower(),
         postcheck=load_postcheck(postcheck),
     )
+    if cfg.stream_output not in STREAM_OUTPUTS:
+        raise ValueError(
+            f"Unknown stream output {cfg.stream_output!r}. "
+            f"Expected: {', '.join(STREAM_OUTPUTS)}"
+        )
+    if vad_dbfs is None:
+        raw = os.getenv("MANUO_VAD_DBFS")
+        vad_dbfs = float(raw) if raw else None
+    if vad_dbfs is not None:
+        cfg.vad_dbfs = vad_dbfs
     # Fill backend-specific default model id if unset
     if not cfg.model_id:
         cfg.model_id = _BACKEND_MODEL_IDS.get(cfg.model)

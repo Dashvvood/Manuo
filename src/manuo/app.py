@@ -162,6 +162,8 @@ class App:
                 self.sink,
                 sample_rate=self.config.sample_rate,
                 output=output,
+                on_state=self._on_state,
+                vad_dbfs=self.config.vad_dbfs,
             )
         return BatchSession(
             self.source,

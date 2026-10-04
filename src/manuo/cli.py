@@ -75,6 +75,15 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     p.add_argument(
+        "--vad-dbfs",
+        type=float,
+        metavar="DB",
+        help=(
+            "Streaming mode: chunks quieter than DB dBFS count "
+            "as silence (default: -45)"
+        ),
+    )
+    p.add_argument(
         "--provider",
         choices=["huggingface", "modelscope"],
         help=(
@@ -219,6 +228,7 @@ def _main(argv: list[str] | None) -> None:
         hotkey=args.hotkey,
         model_id=args.model_id,
         stream_output=args.stream_output,
+        vad_dbfs=args.vad_dbfs,
         trigger=args.trigger,
         min_duration=args.min_duration,
         feedback=args.feedback,

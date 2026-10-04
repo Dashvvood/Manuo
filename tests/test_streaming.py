@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import threading
 import time
 
 import numpy as np
 import pytest
 
+from manuo.asr.fake import FakeBackend
 from manuo.audio.file import FileSource
 from manuo.config import load_config
 from manuo.session.streaming import (
@@ -17,7 +19,7 @@ from manuo.session.streaming import (
     join_text,
     redecode_stream,
 )
-from manuo.types import AudioChunk
+from manuo.types import AudioChunk, TranscriptEvent
 
 RATE = 16000
 WORDS = "alpha beta gamma delta epsilon zeta eta theta iota".split()
@@ -172,6 +174,7 @@ def run_session(output: str):
     )
     session.start()
     session.stop()
+    session.wait()
     return sink.writes, events, session
 
 
@@ -234,3 +237,130 @@ def test_incremental_needs_free_hotkey_and_inserting_sink(
     )
     app.source = app.backend = app.sink = None
     assert app._make_session().output == expected
+
+
+class Gate:
+    """Streaming fake that holds its final event until released."""
+
+    name = "gate"
+    supports_streaming = True
+
+    def __init__(self) -> None:
+        self.release = threading.Event()
+
+    def stream(self, chunks):
+        for chunk in chunks:
+            del chunk
+        self.release.wait(5.0)
+        yield TranscriptEvent(
+            text="late",
+            is_final=True,
+            backend=self.name,
+        )
+
+
+def run_states(backend, chunks=None, cancel=False):
+    states = []
+    sink = Recorder()
+    session = StreamingSession(
+        ListSource(
+            make_chunks([True] * 5) if chunks is None else chunks
+        ),
+        backend,
+        sink,
+        listeners=[],
+        on_state=lambda state, detail="": states.append(
+            (state, detail)
+        ),
+    )
+    session.start()
+    (session.cancel if cancel else session.stop)("test")
+    return states, sink.writes, session
+
+
+def test_session_reports_done_and_empty():
+    states, writes, session = run_states(FakeBackend(model_id="hi"))
+    session.wait()
+    assert states == [("done", "hi")]
+    assert writes == ["hi"]
+    states, writes, session = run_states(FakeBackend(), chunks=[])
+    session.wait()
+    assert states == [("empty", "")]
+    assert writes == []
+
+
+def test_session_reports_error():
+    class Boom:
+        supports_streaming = True
+
+        def stream(self, chunks):
+            del chunks
+            raise RuntimeError("boom")
+            yield
+
+    states, writes, session = run_states(Boom())
+    session.wait()
+    assert states == [("error", "boom")]
+    assert writes == []
+
+
+def test_session_cancel_discards_text():
+    backend = Gate()
+    states, writes, session = run_states(backend, cancel=True)
+    assert not session.recording
+    backend.release.set()
+    session.wait()
+    assert states == []
+    assert writes == []
+    assert not session.busy
+
+
+def test_stop_returns_before_the_worker_finishes():
+    backend = Gate()
+    sink = Recorder()
+    session = StreamingSession(
+        ListSource(make_chunks([True])),
+        backend,
+        sink,
+        listeners=[],
+    )
+    session.start()
+    began = time.monotonic()
+    session.stop()
+    assert time.monotonic() - began < 1.0
+    assert session.busy
+    assert sink.writes == []
+    backend.release.set()
+    session.wait()
+    assert sink.writes == ["late"]
+    assert not session.busy
+
+
+def test_vad_dbfs_reaches_the_redecoder(monkeypatch):
+    assert load_config(vad_dbfs=-30.0).vad_dbfs == -30.0
+    monkeypatch.setenv("MANUO_VAD_DBFS", "-20")
+    assert load_config().vad_dbfs == -20.0
+    seen = []
+    monkeypatch.setattr(
+        "manuo.session.streaming.redecode_stream",
+        lambda backend, chunks, vad: seen.append(vad.threshold)
+        or iter(()),
+    )
+    session = StreamingSession(
+        ListSource([]),
+        GrowingBackend(),
+        Recorder(),
+        listeners=[],
+        vad_dbfs=-20.0,
+    )
+    session.start()
+    session.stop()
+    session.wait()
+    assert seen == [EnergyVAD(-20.0).threshold]
+
+
+def test_bad_stream_output_env_fails_at_config_time(monkeypatch):
+    monkeypatch.setenv("MANUO_STREAM_OUTPUT", "both")
+    with pytest.raises(ValueError, match="both"):
+        load_config()
+    assert load_config(stream_output="final").stream_output == "final"

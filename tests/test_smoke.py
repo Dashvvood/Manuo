@@ -104,4 +104,5 @@ def test_streaming_session_with_fake(wav_path):
     )
     session.start()
     session.stop()
+    session.wait()
     assert sink.texts == ["fake 1.50s"]
