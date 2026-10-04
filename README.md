@@ -45,6 +45,27 @@ Env overrides: `MANUO_HOTKEY`, `MANUO_OUTPUT`, `MANUO_SCRIPT`,
 `MANUO_PROVIDER`, `MANUO_MODEL`, `MANUO_MODEL_ID`, `MANUO_MODE`,
 `MANUO_INPUT`, `MANUO_DEVICE`.
 
+### Interaction
+
+```bash
+manuo --trigger toggle         # tap to start, tap again to stop
+manuo --min-duration 0.5       # drop taps shorter than 0.5 s (default 0.3)
+manuo --feedback none          # no popups (default auto: notify-send)
+manuo --beep                   # short start/stop sound cues
+manuo --repeat-hotkey button9  # re-send the last result
+manuo history -n 5             # last 5 transcripts
+```
+
+- Press **Esc** while recording to cancel; nothing is pasted.
+- Each state (recording, transcribing, done, error, cancelled) shows
+  one desktop notification that updates in place. Without a display
+  or `notify-send`, Manuo falls back to log lines.
+- Results are saved to `~/.local/share/manuo/history.jsonl`;
+  set `MANUO_HISTORY=0` to turn this off.
+- Env: `MANUO_TRIGGER`, `MANUO_MIN_DURATION`, `MANUO_FEEDBACK`,
+  `MANUO_BEEP`, `MANUO_REPEAT_HOTKEY`, `MANUO_HISTORY`.
+- Design notes: [docs/ux.md](docs/ux.md).
+
 ## Development
 
 ```bash
