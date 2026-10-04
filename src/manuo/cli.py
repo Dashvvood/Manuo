@@ -116,7 +116,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> None:
-    """Run the CLI; startup errors exit 1 with one line, no traceback."""
+    """Run the CLI; any error exits 1 with one line, no traceback."""
     try:
         _main(argv)
     except Exception as exc:
