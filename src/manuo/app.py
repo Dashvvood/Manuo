@@ -91,6 +91,7 @@ class App:
             backend,
             config.postcheck,
             config.script,
+            vad_dbfs=config.vad_dbfs,
         )
         self.backend.load()
 

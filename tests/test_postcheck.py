@@ -30,6 +30,7 @@ from manuo.postcheck import (
     peak_dbfs,
 )
 from manuo.session import StreamingSession
+from manuo.types import AudioChunk, TranscriptEvent
 
 RATE = 16000
 SILENCE = np.zeros(RATE, dtype=np.float32)
@@ -345,6 +346,75 @@ def test_streaming_final_is_checked(tmp_path):
         session.stop()
         session.wait()
         assert sink.texts == expected
+
+
+def tone_chunks(count: int = 10):
+    size = RATE // 10
+    for i in range(count):
+        yield AudioChunk(
+            pcm=TONE[i * size : (i + 1) * size],
+            sample_rate=RATE,
+            channels=1,
+        )
+
+
+class CommittedBackend:
+    """Streaming fake whose partials carry a committed prefix."""
+
+    name = "committed"
+    supports_streaming = True
+
+    def stream(self, chunks):
+        for chunk in chunks:
+            del chunk
+        yield TranscriptEvent(
+            text="hello world",
+            is_final=False,
+            backend=self.name,
+            committed="hello ",
+        )
+        yield TranscriptEvent(
+            text="hello world.",
+            is_final=True,
+            backend=self.name,
+            committed="hello world.",
+        )
+
+
+class CountingBackend:
+    """Batch-only fake: one word per 100 ms of audio."""
+
+    name = "counting"
+    supports_streaming = False
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def transcribe(self, audio, sample_rate):
+        self.calls += 1
+        return " ".join(["word"] * int(len(audio) / sample_rate * 10))
+
+
+def test_stream_keeps_committed_text():
+    events = list(check(CommittedBackend()).stream(tone_chunks()))
+    assert [e.committed for e in events] == ["hello ", "hello world."]
+    assert events[0].text == "hello world"
+    assert events[-1].text == "hello world."
+
+
+def test_stream_redecodes_batch_backend_once_per_step(monkeypatch):
+    inner = CountingBackend()
+    finished = []
+    monkeypatch.setattr(
+        PostCheckBackend,
+        "finish",
+        lambda self, text: finished.append(text) or text,
+    )
+    events = list(check(inner).stream(tone_chunks(20)))
+    assert inner.calls > 1
+    assert finished == [events[-1].text]
+    assert events[-1].is_final
+    assert events[-1].text.startswith("word word")
 
 
 def test_config_precedence(monkeypatch):

@@ -7,13 +7,18 @@ import json
 import os
 import re
 import urllib.request
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from pathlib import Path
 from typing import Iterator
 
 import numpy as np
 
 from manuo.log import log
+from manuo.session.streaming import (
+    DEFAULT_VAD_DBFS,
+    EnergyVAD,
+    redecode_stream,
+)
 from manuo.text import convert_script
 from manuo.types import AudioChunk, ChineseScript, TranscriptEvent
 
@@ -385,17 +390,26 @@ def suspect_reasons(scores: dict | None) -> list[str]:
 
 
 class PostCheckBackend:
-    """Wrap an ASR backend and back-check every final transcript."""
+    """Wrap an ASR backend and back-check every final transcript.
+
+    Partials get the offline cleaning only; batch-only backends are
+    re-decoded here so each partial costs one raw decode, not the
+    whole pipeline.
+    """
+
+    supports_streaming = True
 
     def __init__(
         self,
         inner,
         cfg: PostCheckConfig,
         script: ChineseScript = ChineseScript.SIMPLIFIED,
+        vad_dbfs: float = DEFAULT_VAD_DBFS,
     ) -> None:
         self.inner = inner
         self.cfg = cfg
         self.script = script
+        self.vad_dbfs = vad_dbfs
         self.hotwords, self.rules = load_hotwords(cfg.hotwords)
         self.context = ", ".join(self.hotwords)
         if self.context and hasattr(inner, "context"):
@@ -441,18 +455,21 @@ class PostCheckBackend:
                 peak[0] = max(peak[0], level)
                 yield chunk
 
-        for event in self.inner.stream(watch()):
-            if not event.is_final:
-                text = self.clean(event.text)
-            elif self._silent(peak[0]):
-                text = ""
-            else:
-                text = self.finish(event.text)
-            yield TranscriptEvent(
-                text=text,
-                is_final=event.is_final,
-                backend=event.backend,
+        if getattr(self.inner, "supports_streaming", False):
+            events = self.inner.stream(watch())
+        else:
+            events = redecode_stream(
+                self.inner,
+                watch(),
+                vad=EnergyVAD(self.vad_dbfs),
             )
+        for event in events:
+            if not event.is_final:
+                yield replace(event, text=self.clean(event.text))
+            elif self._silent(peak[0]):
+                yield replace(event, text="")
+            else:
+                yield replace(event, text=self.finish(event.text))
 
     def clean(self, text: str) -> str:
         """Deterministic, offline steps (safe for partials)."""
