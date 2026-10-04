@@ -37,7 +37,7 @@ class WhisperBackend:
         except ImportError as exc:
             raise ImportError(
                 "openai-whisper is required. "
-                "Install with: uv sync"
+                "Install with: uv sync --extra whisper"
             ) from exc
         device = self.device
         if device.startswith("cuda"):
@@ -73,9 +73,13 @@ class WhisperBackend:
                 f"[ASR] Warning: sample_rate={sample_rate}, "
                 "Whisper expects 16000"
             )
+        # ``auto`` means detect, like the other backends.
+        language = self.language or ""
+        if language.lower() in {"", "auto", "none"}:
+            language = None
         result = self._model.transcribe(
             audio,
-            language=self.language or None,
+            language=language,
             fp16=self.device.startswith("cuda"),
             initial_prompt=self.context or None,
         )

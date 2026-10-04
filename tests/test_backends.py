@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 
+import numpy as np
 import pytest
 
 from conftest import write_wav
@@ -142,6 +143,25 @@ def test_whisper_scores_tolerate_missing_keys():
     assert scores["avg_logprob"] == -1.0
     assert scores["no_speech_prob"] == 0.0
     assert scores["compression_ratio"] == 0.0
+
+
+def test_whisper_language_auto_means_detect():
+    from manuo.asr.whisper import WhisperBackend
+
+    calls: list[dict] = []
+
+    class Model:
+        def transcribe(self, audio, **kwargs):
+            calls.append(kwargs)
+            return {"text": "hi", "segments": []}
+
+    backend = WhisperBackend(device="cpu", language="auto")
+    backend._model = Model()
+    audio = np.zeros(16000, dtype=np.float32)
+    assert backend.transcribe(audio, 16000) == "hi"
+    backend.language = "zh"
+    backend.transcribe(audio, 16000)
+    assert [c["language"] for c in calls] == [None, "zh"]
 
 
 def test_warm_up_decodes_one_second_and_survives_errors(capsys):
