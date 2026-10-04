@@ -12,6 +12,7 @@ import time
 from manuo.asr.registry import create_backend
 from manuo.audio.file import FileSource
 from manuo.config import load_config
+from manuo.postcheck import PostCheckBackend
 from manuo.session.streaming import StreamingSession
 
 
@@ -36,12 +37,17 @@ def main() -> None:
         model=args.model,
         model_id=args.model_id,
     )
-    backend = create_backend(
-        config.model,
-        device=config.device,
-        language=config.language,
-        model_id=config.model_id,
-        provider=config.provider,
+    backend = PostCheckBackend(
+        create_backend(
+            config.model,
+            device=config.device,
+            language=config.language,
+            model_id=config.model_id,
+            provider=config.provider,
+        ),
+        config.postcheck,
+        config.script,
+        vad_dbfs=config.vad_dbfs,
     )
     backend.load()
     source = FileSource(
@@ -65,6 +71,7 @@ def main() -> None:
     session.start()
     time.sleep(seconds)  # "release" when the audio ends
     session.stop()
+    session.wait()
     backend.unload()
     first = next(t for t, _, text in stamps if text) - began
     final = stamps[-1][0] - began - seconds
