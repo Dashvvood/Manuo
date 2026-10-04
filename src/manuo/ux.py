@@ -235,8 +235,21 @@ def make_feedback(
     ):
         handlers.append(NotifySender())
     if beep:
-        handlers.append(play_cue)
+        handlers.append(_play_cue_async)
     return Feedback(*handlers)
+
+
+def _play_cue_async(
+    state: State,
+    detail: str,
+) -> None:
+    # Importing sounddevice and opening a stream can take a while;
+    # keep it off the hotkey listener thread.
+    threading.Thread(
+        target=play_cue,
+        args=(state, detail),
+        daemon=True,
+    ).start()
 
 
 _CUES = {
@@ -348,13 +361,14 @@ class HistorySink:
         self.last_text = ""
 
     def write(self, text: str) -> None:
+        # Save first: a failed paste is when history matters most.
         self.last_text = text
-        self._inner.write(text)
         if self._save:
             append_history(
                 text,
                 self._path,
             )
+        self._inner.write(text)
 
     def repeat(self) -> bool:
         """Send the last result again; False if there is none."""

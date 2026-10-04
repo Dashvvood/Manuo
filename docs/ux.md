@@ -63,10 +63,11 @@ button held the whole time, and lost results cannot be recovered.
 
 All popups of one dictation reuse one notification
 (`notify-send --print-id/--replace-id`), so the bubble changes in
-place instead of stacking. notify-send runs on a daemon worker
-thread; cues use `sounddevice.play`, which is asynchronous. Neither
-ever runs on the audio or hotkey threads, and any failure is logged
-and swallowed.
+place instead of stacking, and they are marked transient so they
+do not pile up in the notification history. notify-send runs on a
+daemon worker thread and each cue is started on its own daemon
+thread, so neither blocks the audio or hotkey threads; any failure
+is logged and swallowed.
 
 ## Other improvements
 
