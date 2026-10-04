@@ -78,6 +78,45 @@ manuo history -n 5             # last 5 transcripts
   `MANUO_BEEP`, `MANUO_REPEAT_HOTKEY`, `MANUO_HISTORY`.
 - Design notes: [docs/ux.md](docs/ux.md).
 
+## Result back-check (结果反检)
+
+Every final transcript (batch, streaming final, `--file`) goes
+through one pipeline; each step can be switched off:
+
+| step | default | flag / env |
+|------|---------|------------|
+| skip near-silent audio before decoding | on, -55 dBFS | `--silence-dbfs DB\|off`, `MANUO_SILENCE_DBFS` |
+| drop phantom phrases (谢谢观看, Amara.org…) and repetition loops | on | `--no-hallucination-filter`, `MANUO_HALLUCINATION_FILTER=0` |
+| hotwords: model context + replacement rules | if file exists | `--hotwords PATH`, `MANUO_HOTWORDS` |
+| half-width punctuation after CJK → full-width | on | `--no-punct-fix`, `MANUO_PUNCT_FIX=0` |
+| spaces between CJK and Latin/digits | off | `--cjk-spacing`, `MANUO_CJK_SPACING=1` |
+| trailing `。`/`.` | keep | `--trailing-punct strip`, `MANUO_TRAILING_PUNCT` |
+| LLM correction | off | `--llm-url URL`, `--llm-model NAME`, `MANUO_LLM_*` |
+| low Whisper confidence | warn | `--confidence off\|warn\|refuse`, `MANUO_CONFIDENCE` |
+
+Hotword file (default `~/.config/manuo/hotwords.txt`): one term per
+line, or `wrong -> right` to also rewrite. Terms are passed to Whisper
+as `initial_prompt` and to Qwen3-ASR as `context`.
+
+```text
+# comments are ignored
+Claude Code
+cloud code -> Claude Code
+沙姆 -> ShamAPI
+```
+
+LLM correction talks to any OpenAI-compatible endpoint, e.g. ShamAPI:
+
+```bash
+manuo --llm-url http://127.0.0.1:8001/v1/chat/completions
+```
+
+It only asks for misrecognition fixes, strips `<think>` blocks, and
+keeps the ASR text on any error, after `MANUO_LLM_TIMEOUT` (5 s), or
+when the edit ratio exceeds `MANUO_LLM_MAX_EDIT` (0.3). Set
+`MANUO_LLM_API_KEY` if the endpoint needs a bearer token. Every change
+is logged as `[Check]` / `[LLM]` lines.
+
 ## Development
 
 ```bash

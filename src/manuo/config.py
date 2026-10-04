@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from manuo.hotkey import HotkeySpec, parse_hotkey
+from manuo.postcheck import PostCheckConfig, load_postcheck
 from manuo.types import (
     ChineseScript,
     InputKind,
@@ -94,6 +95,9 @@ class Config:
     beep: bool = False
     history: bool = True
     repeat_hotkey: HotkeySpec | None = None
+    postcheck: PostCheckConfig = field(
+        default_factory=PostCheckConfig
+    )
 
 
 def _env_bool(name: str, default: bool) -> bool:
@@ -121,6 +125,7 @@ def load_config(
     feedback: str | None = None,
     beep: bool | None = None,
     repeat_hotkey: str | None = None,
+    postcheck: dict | None = None,
 ) -> Config:
     hotkey_raw = (
         hotkey
@@ -198,6 +203,7 @@ def load_config(
             or os.getenv("MANUO_STREAM_OUTPUT")
             or "final"
         ).lower(),
+        postcheck=load_postcheck(postcheck),
     )
     # Fill backend-specific default model id if unset
     if not cfg.model_id:

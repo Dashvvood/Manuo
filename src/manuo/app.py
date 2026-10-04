@@ -23,6 +23,7 @@ from manuo.output import (
     StdoutSink,
     TypeSink,
 )
+from manuo.postcheck import PostCheckBackend
 from manuo.session import BatchSession
 from manuo.session.streaming import StreamingSession
 from manuo.types import Mode, OutputKind
@@ -73,18 +74,24 @@ class App:
         self._print_hotkey_help()
         print_defaults()
 
-        self.backend = create_backend(
+        backend = create_backend(
             config.model,
             device=config.device,
             language=config.language,
             model_id=config.model_id,
             provider=config.provider,
         )
+        # Set on the inner backend: the wrapper does not forward writes.
         if config.cache_dir and hasattr(
-            self.backend,
+            backend,
             "cache_dir",
         ):
-            self.backend.cache_dir = config.cache_dir
+            backend.cache_dir = config.cache_dir
+        self.backend = PostCheckBackend(
+            backend,
+            config.postcheck,
+            config.script,
+        )
         self.backend.load()
 
         self.source = create_source(
