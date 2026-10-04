@@ -155,7 +155,20 @@ class App:
             self.backend,
             self.sink,
             sample_rate=self.config.sample_rate,
-            on_state=self.feedback.show,
+            on_state=self._on_state,
+        )
+
+    def _on_state(
+        self,
+        state: str,
+        detail: str = "",
+    ) -> None:
+        if state == "done":
+            # Show the text as pasted (after script conversion).
+            detail = self.history.last_text
+        self.feedback.show(
+            state,
+            detail,
         )
 
     def _print_hotkey_help(self) -> None:

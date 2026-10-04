@@ -79,11 +79,12 @@ class Controller:
         with self._lock:
             if self._started_at is None:
                 return
-            if not hasattr(self.session, "cancel"):
+            cancel = getattr(self.session, "cancel", None)
+            if cancel is None:
                 log("[UX] Cancel is not supported in this mode.")
                 return
             self._started_at = None
-            self.session.cancel(reason)
+            cancel(reason)
             self.feedback.show(
                 State.CANCELLED,
                 reason,
@@ -106,12 +107,10 @@ class Controller:
             return
         held = self._clock() - self._started_at
         self._started_at = None
-        if held < self.min_duration and hasattr(
-            self.session,
-            "cancel",
-        ):
+        cancel = getattr(self.session, "cancel", None)
+        if held < self.min_duration and cancel is not None:
             detail = f"too short ({held:.2f}s)"
-            self.session.cancel(detail)
+            cancel(detail)
             self.feedback.show(
                 State.CANCELLED,
                 detail,

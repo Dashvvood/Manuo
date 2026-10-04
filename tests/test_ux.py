@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 
 import numpy as np
 import pytest
@@ -164,11 +165,8 @@ def test_refused_start_reports_busy():
 
 
 def test_session_without_cancel_keeps_recording():
-    class NoCancel(FakeSession):
-        cancel = None
-
-    session = NoCancel()
-    del NoCancel.cancel
+    session = FakeSession()
+    session.cancel = None
     ctl, clock, _ = make_controller(session=session)
     ctl.press()
     ctl.cancel()
@@ -357,8 +355,6 @@ def run_batch(text: str):
         if not session.busy and events.seen:
             if events.states[-1] is not State.TRANSCRIBING:
                 break
-        import time
-
         time.sleep(0.01)
     return events, sink
 
