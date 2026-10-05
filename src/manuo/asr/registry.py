@@ -23,6 +23,21 @@ BACKENDS: dict[str, tuple[str, str, str]] = {
         "MimoBackend",
         "mimo-asr",
     ),
+    "sensevoice": (
+        "manuo.asr.sensevoice",
+        "SenseVoiceBackend",
+        "sensevoice",
+    ),
+    "faster-whisper": (
+        "manuo.asr.faster_whisper",
+        "FasterWhisperBackend",
+        "faster-whisper",
+    ),
+    "fake": (
+        "manuo.asr.fake",
+        "FakeBackend",
+        "",
+    ),
 }
 
 

@@ -54,3 +54,4 @@ class TranscriptEvent:
     text: str
     is_final: bool
     backend: str
+    committed: str = ""  # stable prefix of ``text`` (never revised)

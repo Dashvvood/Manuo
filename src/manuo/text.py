@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from manuo.types import ChineseScript
 
+# Script-only targets: zh-cn/zh-tw also swap regional vocabulary
+# (e.g. 软件 -> 軟體), which would change the words that were said.
 _ZHCONV_TARGET = {
-    ChineseScript.SIMPLIFIED: "zh-cn",
-    ChineseScript.TRADITIONAL: "zh-tw",
+    ChineseScript.SIMPLIFIED: "zh-hans",
+    ChineseScript.TRADITIONAL: "zh-hant",
 }
 
 

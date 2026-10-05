@@ -32,6 +32,8 @@ class QwenBackend:
     name = "qwen"
     # Streaming needs the vLLM backend; transformers path is batch.
     supports_streaming = False
+    # Hotwords passed to Qwen3-ASR as context.
+    context = ""
 
     def __init__(
         self,
@@ -39,7 +41,7 @@ class QwenBackend:
         language: str = "zh",
         model_id: str | None = None,
         provider: ModelProvider | str = ModelProvider.HUGGINGFACE,
-        use_aligner: bool = True,
+        use_aligner: bool = False,
         max_new_tokens: int = 256,
         max_inference_batch_size: int = 32,
     ) -> None:
@@ -112,6 +114,7 @@ class QwenBackend:
         lang = _map_language(self.language)
         results = self._model.transcribe(
             audio=(wav, sample_rate),
+            context=self.context,
             language=lang,
         )
         if not results:

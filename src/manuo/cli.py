@@ -10,6 +10,7 @@ from manuo.asr.registry import list_models
 from manuo.audio.devices import list_devices
 from manuo.config import load_config
 from manuo.log import log
+from manuo.postcheck import add_arguments, parse_switch
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -18,6 +19,10 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "Local ASR voice-to-text input. "
             "Hold hotkey to record, release to paste."
+        ),
+        epilog=(
+            "Subcommands: manuo history [-n N]  "
+            "show recent transcripts"
         ),
     )
     p.add_argument(
@@ -28,7 +33,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--model",
         choices=list_models(),
-        help="ASR backend (default: whisper)",
+        help="ASR backend (default: qwen)",
     )
     p.add_argument(
         "--mode",
@@ -62,6 +67,23 @@ def build_parser() -> argparse.ArgumentParser:
         help="Override backend model id / checkpoint",
     )
     p.add_argument(
+        "--stream-output",
+        choices=["final", "incremental"],
+        help=(
+            "Streaming mode: paste final text on release "
+            "(default) or type committed text while speaking"
+        ),
+    )
+    p.add_argument(
+        "--vad-dbfs",
+        type=float,
+        metavar="DB",
+        help=(
+            "Streaming mode: chunks quieter than DB dBFS count "
+            "as silence (default: -45)"
+        ),
+    )
+    p.add_argument(
         "--provider",
         choices=["huggingface", "modelscope"],
         help=(
@@ -93,6 +115,58 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     p.add_argument(
+        "--trigger",
+        choices=["hold", "toggle"],
+        help=(
+            "hold=hold hotkey to record (default); "
+            "toggle=tap to start, tap again to stop"
+        ),
+    )
+    p.add_argument(
+        "--min-duration",
+        type=float,
+        metavar="SEC",
+        help="Discard recordings shorter than this (default: 0.3)",
+    )
+    p.add_argument(
+        "--feedback",
+        choices=["auto", "notify", "none"],
+        help=(
+            "State popups: auto=notify-send if a display "
+            "exists (default); none=logs only"
+        ),
+    )
+    p.add_argument(
+        "--beep",
+        type=parse_switch,
+        metavar="on|off",
+        help="Play short start/stop cues (default: off)",
+    )
+    p.add_argument(
+        "--history",
+        type=parse_switch,
+        metavar="on|off",
+        help=(
+            "Save transcripts to ~/.local/share/manuo/history.jsonl "
+            "(default: on)"
+        ),
+    )
+    p.add_argument(
+        "--repeat-hotkey",
+        metavar="SPEC",
+        help="Hotkey that re-sends the last result, e.g. button9",
+    )
+    p.add_argument(
+        "--file",
+        nargs="+",
+        metavar="PATH",
+        dest="files",
+        help=(
+            "Transcribe audio file(s) headlessly "
+            "and print text to stdout"
+        ),
+    )
+    p.add_argument(
         "--list-devices",
         action="store_true",
         help="List audio devices and exit",
@@ -102,10 +176,44 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="List ASR backends and exit",
     )
+    add_arguments(p)
     return p
 
 
+def history_main(argv: list[str]) -> None:
+    """`manuo history [-n N]`: print recent transcripts."""
+    from manuo.ux import history_path, read_history
+
+    p = argparse.ArgumentParser(
+        prog="manuo history",
+        description=f"Show transcripts from {history_path()}",
+    )
+    p.add_argument(
+        "-n",
+        "--limit",
+        type=int,
+        default=20,
+        help="How many recent entries (0 = all, default: 20)",
+    )
+    args = p.parse_args(argv)
+    for entry in read_history(args.limit):
+        ts = entry.get("ts", "").replace("T", " ")
+        print(f"{ts}  {entry.get('text', '')}")
+
+
 def main(argv: list[str] | None = None) -> None:
+    """Run the CLI; any error exits 1 with one line, no traceback."""
+    try:
+        _main(argv)
+    except Exception as exc:
+        sys.exit(f"[Error] {type(exc).__name__}: {exc}")
+
+
+def _main(argv: list[str] | None) -> None:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["history"]:
+        history_main(argv[1:])
+        return
     args = build_parser().parse_args(argv)
 
     if args.list_models:
@@ -128,7 +236,25 @@ def main(argv: list[str] | None = None) -> None:
         output=args.output,
         hotkey=args.hotkey,
         model_id=args.model_id,
+        stream_output=args.stream_output,
+        vad_dbfs=args.vad_dbfs,
+        trigger=args.trigger,
+        min_duration=args.min_duration,
+        feedback=args.feedback,
+        beep=args.beep,
+        history=args.history,
+        repeat_hotkey=args.repeat_hotkey,
+        postcheck=vars(args),
     )
+    if args.files:
+        from manuo.transcribe import transcribe_files
+
+        transcribe_files(
+            config,
+            args.files,
+        )
+        return
+
     from manuo.app import run
 
     try:

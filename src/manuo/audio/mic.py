@@ -37,14 +37,19 @@ class MicSource:
                 return
             self._frames = []
             self._started_at_ms = int(time.time() * 1000)
-            self._stream = sd.InputStream(
+            stream = sd.InputStream(
                 samplerate=self.sample_rate,
                 channels=self.channels,
                 dtype="float32",
                 device=self.device,
                 callback=self._callback,
             )
-            self._stream.start()
+            try:
+                stream.start()
+            except Exception:
+                stream.close()
+                raise
+            self._stream = stream
             self._recording = True
 
     def stop(self) -> None:
@@ -52,10 +57,12 @@ class MicSource:
             if not self._recording:
                 return
             self._recording = False
-            if self._stream is not None:
-                self._stream.stop()
-                self._stream.close()
-                self._stream = None
+            stream, self._stream = self._stream, None
+            if stream is not None:
+                try:
+                    stream.stop()
+                finally:
+                    stream.close()
 
     def read_all(self) -> np.ndarray:
         with self._lock:
@@ -68,10 +75,10 @@ class MicSource:
         """Yield buffered frames then clear (for streaming)."""
         while True:
             with self._lock:
-                if not self._recording and not self._frames:
-                    break
-                frames = list(self._frames)
-                self._frames.clear()
+                # Snapshot the flag with the frames: once stop() has
+                # released the lock no callback can add more.
+                recording = self._recording
+                frames, self._frames = self._frames, []
             for frame in frames:
                 yield AudioChunk(
                     pcm=frame.reshape(-1).astype(np.float32),
@@ -80,7 +87,7 @@ class MicSource:
                     timestamp_ms=int(time.time() * 1000)
                     - self._started_at_ms,
                 )
-            if not self._recording:
+            if not recording:
                 break
             time.sleep(0.05)
 

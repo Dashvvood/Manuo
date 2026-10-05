@@ -14,17 +14,12 @@ authors = [
 dependencies = [
     "numpy>=1.26.4",
     "pynput",
-    "python-dotenv",
     "pyperclip",
     "sounddevice",
+    "soundfile",
     "torch>=2.12.0",
     "torchaudio>=2.11.0",
     "zhconv",
-    "ipykernel>=7.3.0",
-    "elinor>=0.0.23",
-    "netron>=9.1.9",
-    "torchinfo>=1.8.0",
-    "torchview>=0.2.7",
 ]
 
 [project.optional-dependencies]
@@ -38,9 +33,32 @@ whisper = [
     "openai-whisper",
 ]
 mimo-asr = []
-all = [
-    "manuo[qwen-asr]",
+sensevoice = [
+    "sherpa-onnx>=1.12",
+    # The wheel needs it (libonnxruntime.so) but the sdist metadata
+    # uv resolves from does not list it.
+    "sherpa-onnx-core>=1.12",
+    "huggingface-hub",
 ]
+faster-whisper = [
+    "faster-whisper>=1.1",
+]
+all = [
+    "manuo[qwen-asr,whisper,mimo-asr,sensevoice,faster-whisper]",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ipykernel>=7.3.0",
+    "elinor>=0.0.23",
+    "netron>=9.1.9",
+    "torchinfo>=1.8.0",
+    "torchview>=0.2.7",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
 
 [project.scripts]
 manuo = "manuo.cli:main"

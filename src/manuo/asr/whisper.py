@@ -16,6 +16,9 @@ DEFAULT_MODEL_ID = "large-v3"
 class WhisperBackend:
     name = "whisper"
     supports_streaming = False
+    # Hotwords as initial_prompt; scores of the last decode.
+    context = ""
+    last_scores: dict | None = None
 
     def __init__(
         self,
@@ -34,7 +37,7 @@ class WhisperBackend:
         except ImportError as exc:
             raise ImportError(
                 "openai-whisper is required. "
-                "Install with: uv sync"
+                "Install with: uv sync --extra whisper"
             ) from exc
         device = self.device
         if device.startswith("cuda"):
@@ -70,11 +73,17 @@ class WhisperBackend:
                 f"[ASR] Warning: sample_rate={sample_rate}, "
                 "Whisper expects 16000"
             )
+        # ``auto`` means detect, like the other backends.
+        language = self.language or ""
+        if language.lower() in {"", "auto", "none"}:
+            language = None
         result = self._model.transcribe(
             audio,
-            language=self.language or None,
+            language=language,
             fp16=self.device.startswith("cuda"),
+            initial_prompt=self.context or None,
         )
+        self.last_scores = _scores(result.get("segments") or [])
         return str(result.get("text", "")).strip()
 
     def stream(
@@ -85,3 +94,22 @@ class WhisperBackend:
         raise StreamingNotSupported(
             "Whisper is batch-only; use --mode batch"
         )
+
+
+def _scores(segments: list[dict]) -> dict | None:
+    """Token-weighted avg_logprob; worst no_speech/compression."""
+    if not segments:
+        return None
+    logprob = np.average(
+        [s.get("avg_logprob", 0.0) for s in segments],
+        weights=[max(len(s.get("tokens", ())), 1) for s in segments],
+    )
+    return {
+        "avg_logprob": float(logprob),
+        "no_speech_prob": max(
+            s.get("no_speech_prob", 0.0) for s in segments
+        ),
+        "compression_ratio": max(
+            s.get("compression_ratio", 0.0) for s in segments
+        ),
+    }
