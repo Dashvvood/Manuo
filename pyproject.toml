@@ -1,0 +1,67 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "Manuo"
+version = "0.1.0"
+description = "Local ASR voice-to-text input"
+readme = "README.md"
+requires-python = ">=3.13"
+authors = [
+    {name = "Dashvvood"}
+]
+dependencies = [
+    "numpy>=1.26.4",
+    "pynput",
+    "pyperclip",
+    "sounddevice",
+    "soundfile",
+    "torch>=2.12.0",
+    "torchaudio>=2.11.0",
+    "zhconv",
+]
+
+[project.optional-dependencies]
+qwen-asr = [
+    "qwen-asr",
+    "modelscope",
+    "numba>=0.61",
+    "llvmlite>=0.44",
+]
+whisper = [
+    "openai-whisper",
+]
+mimo-asr = []
+sensevoice = [
+    "sherpa-onnx>=1.12",
+    # The wheel needs it (libonnxruntime.so) but the sdist metadata
+    # uv resolves from does not list it.
+    "sherpa-onnx-core>=1.12",
+    "huggingface-hub",
+]
+faster-whisper = [
+    "faster-whisper>=1.1",
+]
+all = [
+    "manuo[qwen-asr,whisper,mimo-asr,sensevoice,faster-whisper]",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ipykernel>=7.3.0",
+    "elinor>=0.0.23",
+    "netron>=9.1.9",
+    "torchinfo>=1.8.0",
+    "torchview>=0.2.7",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[project.scripts]
+manuo = "manuo.cli:main"
+
+[tool.hatch.build]
+sources = ["src"]

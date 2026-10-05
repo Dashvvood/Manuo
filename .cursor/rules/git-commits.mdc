@@ -1,0 +1,81 @@
+---
+description: Git commit message style — Conventional Commits, Gitmoji, fluent English
+alwaysApply: true
+---
+
+# Git Commit Messages
+
+When creating commits, follow all three:
+
+1. **Conventional Commits**
+2. **Gitmoji** (emoji prefix)
+3. **Fluent, natural English**
+
+## Format
+
+```
+<gitmoji> <type>(optional-scope): <short summary>
+
+[optional body]
+```
+
+- Subject ≤ 72 characters; imperative mood (“add”, not “added” / “adds”)
+- No trailing period on the subject
+- Body explains **why**, not a file list; wrap at ~72 chars if present
+
+## Types
+
+| type | use when |
+|------|----------|
+| `feat` | new user-facing capability |
+| `fix` | bug fix |
+| `docs` | documentation only |
+| `style` | formatting; no logic change |
+| `refactor` | restructure without behavior change |
+| `perf` | performance improvement |
+| `test` | add or update tests |
+| `chore` | tooling, deps, misc maintenance |
+| `ci` | CI config |
+
+## Common Gitmoji
+
+| emoji | code | typical type |
+|-------|------|----------------|
+| ✨ | `:sparkles:` | `feat` |
+| 🐛 | `:bug:` | `fix` |
+| 📝 | `:memo:` | `docs` |
+| ♻️ | `:recycle:` | `refactor` |
+| ⚡ | `:zap:` | `perf` |
+| ✅ | `:white_check_mark:` | `test` |
+| 🔧 | `:wrench:` | `chore` |
+| 🎨 | `:art:` | `style` |
+| 🔥 | `:fire:` | remove code/files |
+| 🚧 | `:construction:` | WIP |
+
+Prefer the emoji character in the subject (e.g. `✨`). Use the `:code:` form only if the environment requires it.
+
+## English
+
+- Clear and idiomatic; avoid awkward or overly formal phrasing
+- Prefer concrete verbs: “add”, “fix”, “update”, “remove”, “simplify”
+- Focus on intent/outcome, not “update file X”
+
+## Examples
+
+```
+✨ feat(notes): add Gaussian path and CFM loss formulas
+
+🐛 fix(lab): correct CondOT beta schedule at t=1
+
+📝 docs: clarify Euler–Maruyama step-size notation
+
+♻️ refactor(sim): extract shared SDE step helper
+```
+
+## ❌ Avoid
+
+```
+update notes
+Fixed bug.
+✨ feat: Updated the documentation and fixed some things.
+```
